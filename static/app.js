@@ -82,7 +82,7 @@ function buildScene(data) {
 
     if (!player) {
         const photo = make('figure', 'photo');
-        photo.append(auctioneer('auctioneer.jpg'), make('figcaption', '', 'Photo: Punjab Kings'));
+        photo.append(auctioneer('auctioneer.jpg'));
         art.append(photo);
     }
 

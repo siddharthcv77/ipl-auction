@@ -149,16 +149,11 @@ body {
     width: var(--size);
     right: var(--gutter);
     top: calc(44% - var(--size) / 2);
-    text-align: center;
 }
 .photo .auctioneer {
     width: 100%;
     aspect-ratio: 1;
     border: 1.2vmin solid var(--ink);
-}
-.photo figcaption {
-    margin-top: 10px;
-    font-size: 1rem;
 }
 
 /* Illustrations */
@@ -430,9 +425,6 @@ dialog button:focus-visible, dialog input:focus-visible {
     .photo {
         width: 48vmin;
         top: 52px;
-    }
-    .photo figcaption {
-        margin-top: 4px;
     }
     .top, .bottom {
         padding-block: 12px;
