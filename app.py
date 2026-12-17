@@ -6,6 +6,7 @@ import threading
 from flask import Flask, render_template, request
 from flask_socketio import SocketIO, emit
 
+import league
 from sheet_players import fetch_players
 
 app = Flask(__name__)
@@ -14,50 +15,89 @@ socketio = SocketIO(app, async_mode="threading")
 
 SHEET_URL = os.getenv("SHEET_URL", "")
 # When set, only people who enter this PIN can call players or reset.
+# Anyone can record who bought a player.
 HOST_PIN = os.getenv("HOST_PIN", "")
 
 # The auction lives in memory, so the app must run as a single process.
 lock = threading.Lock()
-player_queue = []
-current_index = -1  # -1 means no player has been called yet
+state = league.new_state()
+store = league.Store(lambda warning: socketio.emit("save_status", warning))
+loaded = False  # nothing is saved until the earlier results have been read
 load_error = None
 hosts = set()
 
 
-def load_and_shuffle_players():
-    """Read the players with Status "Auction" from the sheet and shuffle them.
+def shuffled(players):
+    players = list(players)
+    random.SystemRandom().shuffle(players)
+    return players
 
-    If the sheet can't be read, the last list that loaded is kept.
-    """
-    global player_queue, current_index, load_error
+
+def read_sheet():
+    """Players up for auction, without the retained ones. None if unreadable."""
+    global load_error
     try:
-        players = fetch_players(SHEET_URL)
-        load_error = None if players else "No players with Status 'Auction' found in the sheet."
-        player_queue = players
-        print(f"Loaded {len(players)} players", flush=True)
+        players = [p for p in fetch_players(SHEET_URL)
+                   if league.key(p["name"]) not in league.RETAINED_KEYS]
     except Exception as e:
         load_error = "Could not read the Google Sheet. Press Reset to try again."
         print(f"Error loading players: {e}", flush=True)
-    random.SystemRandom().shuffle(player_queue)
-    current_index = -1
+        return None
+    load_error = None if players else "No players with Status 'Auction' found in the sheet."
+    return shuffled(players)
+
+
+def ensure_loaded():
+    global state, loaded, load_error
+    if loaded:
+        return True
+    try:
+        saved = store.load()
+    except Exception as e:
+        load_error = "Could not read the saved results. Reload the page to try again."
+        print(f"Error loading results: {e}", flush=True)
+        return False
+    loaded, load_error = True, None
+    state = saved or league.new_state(read_sheet() or [])
+    return True
 
 
 def auction_state():
-    total = len(player_queue)
-    called = min(current_index + 1, total)
+    queue, index = state["queue"], state["index"]
+    total = len(queue)
+    called = min(index + 1, total)
+    player = queue[index] if 0 <= index < total else None
+    result = None
+    if player:
+        k = league.key(player["name"])
+        mark = league.mark(state, k)
+        sale = state["sold"].get(k)
+        if mark:
+            result = {"mark": mark, "team": sale and sale["team"],
+                      "price": sale and sale["price"] / 10}
+        player = {**player, "key": k}
     return {
-        "player": player_queue[current_index] if 0 <= current_index < total else None,
+        "player": player,
+        "result": result,
+        "round": state["round"],
         "called": called,
         "remaining": total - called,
         "total": total,
-        "complete": total > 0 and current_index >= total,
-        "can_go_back": current_index > 0,
+        "complete": total > 0 and index >= total,
+        "can_go_back": index > 0,
         "error": load_error,
+        **league.summary(state),
     }
 
 
 def is_host():
     return not HOST_PIN or request.sid in hosts
+
+
+def publish(save=True):
+    if save:
+        store.save(state)
+    socketio.emit("auction_state", auction_state())
 
 
 @app.route("/")
@@ -67,9 +107,10 @@ def index():
 
 @socketio.on("connect")
 def handle_connect():
-    """Show a new visitor the player who is being auctioned right now"""
     emit("host_status", {"is_host": is_host()})
+    emit("save_status", store.warning)
     with lock:
+        ensure_loaded()
         emit("auction_state", auction_state())
 
 
@@ -88,42 +129,83 @@ def handle_host_login(pin):
         emit("host_status", {"is_host": False, "wrong_pin": True})
 
 
+@socketio.on("record")
+def handle_record(data):
+    """Returns an error message to the sender, or None"""
+    with lock:
+        if not ensure_loaded():
+            return load_error
+        error = league.record(state, str(data.get("key")), data.get("team"),
+                              data.get("price"), data.get("prev"))
+        if not error:
+            publish()
+        return error
+
+
 @socketio.on("next_player")
 def handle_next_player():
-    global current_index
+    global state
     if not is_host():
         return
     with lock:
-        if current_index == -1:
+        if not ensure_loaded():
+            return
+        queue, i = state["queue"], state["index"]
+        if i == -1 and state["round"] == 1 and not (state["sold"] or state["unsold"]):
             # Pick up any sheet edits made since the app started
-            load_and_shuffle_players()
-        if player_queue and current_index < len(player_queue):
-            current_index += 1
-        emit("auction_state", auction_state(), broadcast=True)
+            fresh = read_sheet()
+            if fresh is not None:
+                state = league.new_state(fresh)
+            queue = state["queue"]
+        if 0 <= i < len(queue) and not league.mark(state, league.key(queue[i]["name"])):
+            return  # the current player still needs a result
+        if queue and i < len(queue):
+            state["index"] += 1
+        publish()
 
 
 @socketio.on("back_player")
 def handle_back_player():
-    global current_index
     if not is_host():
         return
     with lock:
-        if current_index > 0:
-            current_index -= 1
-        emit("auction_state", auction_state(), broadcast=True)
+        if ensure_loaded() and state["index"] > 0:
+            state["index"] -= 1
+            publish()
+
+
+@socketio.on("reauction")
+def handle_reauction(keys):
+    """After a full round, call the chosen unsold players again"""
+    if not is_host():
+        return
+    with lock:
+        if not ensure_loaded() or state["index"] < len(state["queue"]):
+            return
+        chosen = [{f: u[f] for f in ("name", "role", "base_price")}
+                  for k, u in state["unsold"].items() if k in keys]
+        if chosen:
+            state.update(queue=shuffled(chosen), index=-1, round=state["round"] + 1)
+            publish()
 
 
 @socketio.on("reset_auction")
 def handle_reset():
-    """Re-read the sheet, reshuffle and start again"""
+    """Re-read the sheet, clear all results and start again"""
+    global state
     if not is_host():
         return
     with lock:
-        load_and_shuffle_players()
-        emit("auction_state", auction_state(), broadcast=True)
+        if not ensure_loaded():
+            return
+        fresh = read_sheet()
+        if fresh is not None:
+            state = league.new_state(fresh)
+        publish(save=fresh is not None)
 
 
-load_and_shuffle_players()
+with lock:
+    ensure_loaded()
 
 if __name__ == "__main__":
     port = int(os.getenv("PORT", 5000))

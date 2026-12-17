@@ -447,3 +447,38 @@ dialog button:focus-visible, dialog input:focus-visible {
         animation: none;
     }
 }
+
+/* Tabs, sale form and boards */
+#tabs { margin-left: auto; display: flex; gap: 6px; align-self: center; }
+#tabs button, .team { min-height: 44px; padding: 4px 12px; font-size: 1.15rem; }
+[aria-pressed="true"] { background: var(--ink); color: var(--ground); }
+.top { flex-wrap: wrap; row-gap: 8px; }
+#board {
+    position: fixed; inset: 110px 0 0; z-index: 2; overflow-y: auto;
+    background: var(--ground); padding: 16px var(--gutter) 40px;
+    display: grid; gap: 28px; align-content: start;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+}
+#board ul { list-style: none; padding: 0; margin: 8px 0 12px; }
+#board li { display: flex; align-items: center; gap: 12px; padding: 6px 0; border-top: 1px solid var(--art-line); }
+#board input { width: 24px; height: 24px; }
+.who { flex: 1; }
+.who small, .team small { display: block; font-size: 0.8em; font-weight: 600; }
+.sale-form, .teams { display: grid; gap: 8px; }
+.teams { grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); }
+.price-row { display: flex; gap: 8px; }
+.price-row input { flex: 1; min-width: 0; font: inherit; font-size: 1.35rem; padding: 0 12px; border: 3px solid var(--ink); }
+#sale { margin-bottom: 14px; }
+.result { display: flex; gap: 20px; align-items: center; font-size: 2rem; font-weight: 900; }
+.bottom { max-height: 70dvh; overflow-y: auto; }
+#edit { --art-line: #3b5288; }
+#edit h2 { margin-bottom: 14px; }
+#edit button.team, #edit .price-row button { color: var(--ground); border-color: var(--ground); background: none; }
+#edit button[aria-pressed="true"], #edit .price-row button.solid { background: var(--ground); color: var(--ink); }
+#edit .price-row { flex-wrap: wrap; }
+#edit > .quiet { color: var(--ground); margin: 10px 0 0; }
+@media (max-width: 600px) {
+    #board { inset-block-start: 160px; }
+    .teams { grid-template-columns: repeat(3, 1fr); }
+    .price-row button { padding-inline: 12px; }
+}
