@@ -145,9 +145,10 @@ body {
 /* ...and large on the start and end screens */
 .photo {
     position: absolute;
-    width: 54vmin;
-    right: 8vmin;
-    top: calc(46% - 31vmin);
+    --size: min(54vmin, 27vw);
+    width: var(--size);
+    right: var(--gutter);
+    top: calc(44% - var(--size) / 2);
     text-align: center;
 }
 .photo .auctioneer {
@@ -396,7 +397,7 @@ dialog button:focus-visible, dialog input:focus-visible {
         height: 30vmin;
     }
     .photo {
-        width: 50vmin;
+        width: min(50vmin, 36vh - 100px);
         right: 6vmin;
         top: 72px;
     }
