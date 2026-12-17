@@ -1,217 +1,73 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>IPL Auction</title>
-    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            margin: 0;
-            padding: 20px;
-            min-height: 100vh;
-        }
-        .container {
-            max-width: 600px;
-            margin: 0 auto;
-            background: white;
-            border-radius: 20px;
-            padding: 40px;
-            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
-        }
-        h1 {
-            text-align: center;
-            color: #333;
-            margin-bottom: 30px;
-        }
-        .player-card {
-            background: #f8f9fa;
-            border-radius: 15px;
-            padding: 30px;
-            margin: 20px 0;
-            text-align: center;
-            min-height: 150px;
-        }
-        .player-name {
-            font-size: 32px;
-            font-weight: bold;
-            color: #667eea;
-            margin-bottom: 15px;
-        }
-        .player-role {
-            font-size: 18px;
-            color: #666;
-            margin-bottom: 15px;
-        }
-        .error-message {
-            color: #dc3545;
-            font-weight: bold;
-            text-align: center;
-        }
-        .host-link {
-            display: block;
-            width: auto;
-            margin: 20px auto 0;
-            padding: 8px;
-            background: none;
-            color: #595959;
-            font-size: 14px;
-            font-weight: normal;
-            text-decoration: underline;
-        }
-        .host-link:hover {
-            background: none;
-            transform: none;
-        }
-        [hidden] {
-            display: none !important;
-        }
-        @media (max-width: 480px) {
-            .container {
-                padding: 24px 16px;
-            }
-        }
-        .base-price {
-            font-size: 24px;
-            color: #28a745;
-            font-weight: bold;
-        }
-        button {
-            width: 100%;
-            padding: 20px;
-            font-size: 20px;
-            font-weight: bold;
-            background: #667eea;
-            color: white;
-            border: none;
-            border-radius: 10px;
-            cursor: pointer;
-            transition: all 0.3s;
-        }
-        button:hover {
-            background: #5568d3;
-            transform: translateY(-2px);
-        }
-        button:disabled {
-            background: #ccc;
-            cursor: not-allowed;
-        }
-        .stats {
-            text-align: center;
-            margin: 20px 0;
-            color: #666;
-            font-size: 16px;
-        }
-        .complete-message {
-            background: #28a745;
-            color: white;
-            padding: 20px;
-            border-radius: 10px;
-            text-align: center;
-            font-size: 20px;
-            font-weight: bold;
-        }
-    </style>
+    <title>IPL Auction 2026</title>
+    <link rel="preload" href="{{ url_for('static', filename='fonts/big-shoulders-latin.woff2') }}" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body>
-    <div class="container">
-        <h1>🏏 IPL Auction 2026</h1>
-        
-        <div class="stats" id="stats">
-            Waiting for players...
+<body data-role="none">
+    <!-- Illustrations, one per role -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+        <symbol id="ball" viewBox="0 0 400 400">
+            <circle cx="200" cy="200" r="190" fill="var(--art)"/>
+            <g fill="none" stroke="var(--art-line)">
+                <path d="M118 29C196 130 196 270 118 371M146 18C228 126 228 274 146 382" stroke-width="5"/>
+                <path d="M99 45C172 136 172 264 99 355M167 13C252 122 252 278 167 387" stroke-width="13" stroke-dasharray="5 12"/>
+            </g>
+        </symbol>
+        <symbol id="bat" viewBox="0 0 160 620">
+            <path d="M62 14q0-12 18-12t18 12v188H62z" fill="var(--art-line)"/>
+            <path d="M62 40l36 14M62 70l36 14M62 100l36 14M62 130l36 14M62 160l36 14" stroke="var(--art)" stroke-width="5"/>
+            <path d="M62 186h36c6 34 46 34 46 66v318q0 46-64 46t-64-46V252c0-32 40-32 46-66z" fill="var(--art)"/>
+            <path d="M80 250v330" stroke="var(--art-line)" stroke-width="5"/>
+        </symbol>
+        <symbol id="stumps" viewBox="0 0 400 560">
+            <g fill="var(--art)">
+                <path d="M60 60h52v500H60zM174 60h52v500h-52zM288 60h52v500h-52z"/>
+            </g>
+            <g fill="var(--art-line)">
+                <path d="M60 110h52v14H60zM174 110h52v14h-52zM288 110h52v14h-52z"/>
+                <rect x="72" y="30" width="122" height="26" rx="13"/>
+                <rect x="222" y="0" width="122" height="26" rx="13" transform="rotate(-16 283 13)"/>
+            </g>
+        </symbol>
+    </svg>
+
+    <main id="stage"></main>
+
+    <header class="top">
+        <h1>IPL Auction 2026</h1>
+        <p id="stats">Connecting…</p>
+    </header>
+
+    <footer class="bottom">
+        <p class="error" id="error" role="alert" hidden></p>
+        <div class="progress" id="progress" aria-hidden="true"></div>
+        <div class="controls" id="controls" hidden>
+            <button class="quiet" id="resetBtn">Reset auction</button>
+            <button class="outline" id="backBtn">Back</button>
+            <button class="solid" id="nextBtn">Next player</button>
         </div>
-        
-        <p class="error-message" id="error" hidden></p>
+        <button class="quiet" id="hostLink" hidden>I'm running the auction</button>
+    </footer>
 
-        <div class="player-card" id="playerCard" aria-live="polite"></div>
+    <p class="sr-only" id="announce" aria-live="polite"></p>
 
-        <div id="controls" hidden>
-            <div style="display: flex; gap: 10px;">
-                <button id="backBtn" onclick="backPlayer()" style="flex: 1; background: #ffc107; color: #333;">← Back</button>
-                <button id="nextBtn" onclick="nextPlayer()" style="flex: 1;">Next Player →</button>
+    <dialog id="dialog" aria-labelledby="dialogTitle">
+        <form method="dialog">
+            <h2 id="dialogTitle"></h2>
+            <p id="dialogText"></p>
+            <input id="pin" type="password" autocomplete="off" aria-label="Host PIN" hidden>
+            <div class="dialog-actions">
+                <button class="outline" type="button" id="dialogCancel">Cancel</button>
+                <button class="solid" id="dialogOk" value="ok"></button>
             </div>
-            <button onclick="resetAuction()" style="margin-top: 10px; width: 100%; background: #dc3545;">Reset Auction</button>
-        </div>
-        <button class="host-link" id="hostLink" onclick="hostLogin()" hidden>I'm running the auction</button>
-    </div>
+        </form>
+    </dialog>
 
-    <script>
-        const socket = io();
-        const el = id => document.getElementById(id);
-        let isHost = false;
-        let hostPin = null;  // kept so a dropped connection logs back in by itself
-
-        socket.on('connect', function() {
-            if (hostPin) socket.emit('host_login', hostPin);
-        });
-
-        socket.on('disconnect', function() {
-            el('stats').textContent = 'Connection lost. Reconnecting...';
-        });
-
-        socket.on('host_status', function(data) {
-            isHost = data.is_host;
-            el('controls').hidden = !isHost;
-            el('hostLink').hidden = isHost;
-            if (data.wrong_pin) {
-                hostPin = null;
-                alert('Wrong PIN');
-            }
-        });
-
-        socket.on('auction_state', function(data) {
-            const card = el('playerCard');
-            card.replaceChildren();
-            if (data.player) {
-                addLine(card, 'player-name', data.player.name);
-                addLine(card, 'player-role', data.player.role);
-                addLine(card, 'base-price', data.player.base_price
-                    ? `Base Price: ₹${data.player.base_price} Cr`
-                    : 'Base Price: not set');
-            } else if (data.complete) {
-                addLine(card, 'complete-message', 'All players have been called!');
-            } else {
-                addLine(card, 'player-role', 'The auction has not started yet');
-            }
-
-            el('stats').textContent = `Players Remaining: ${data.remaining} / ${data.total}`;
-            el('error').textContent = data.error || '';
-            el('error').hidden = !data.error;
-            el('nextBtn').disabled = data.complete;
-            el('backBtn').disabled = !data.can_go_back;
-        });
-
-        function addLine(parent, className, text) {
-            const line = document.createElement('div');
-            line.className = className;
-            line.textContent = text;
-            parent.appendChild(line);
-        }
-
-        function hostLogin() {
-            hostPin = prompt('Enter the host PIN');
-            if (hostPin) socket.emit('host_login', hostPin);
-        }
-
-        function nextPlayer() {
-            if (confirm('Ready to call the next player?')) {
-                socket.emit('next_player');
-            }
-        }
-
-        function backPlayer() {
-            if (confirm('Go back to the previous player?')) {
-                socket.emit('back_player');
-            }
-        }
-
-        function resetAuction() {
-            if (confirm('Start over? This re-reads the Google Sheet and reshuffles all players.')) {
-                socket.emit('reset_auction');
-            }
-        }
-    </script>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
 </html>

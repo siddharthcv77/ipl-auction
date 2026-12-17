@@ -1,0 +1,409 @@
+@font-face {
+    font-family: "Big Shoulders";
+    src: url("fonts/big-shoulders-latin.woff2") format("woff2");
+    font-weight: 100 900;
+    font-display: swap;
+}
+/* Holds the rupee sign and accented letters */
+@font-face {
+    font-family: "Big Shoulders";
+    src: url("fonts/big-shoulders-latin-ext.woff2") format("woff2");
+    font-weight: 100 900;
+    font-display: swap;
+    unicode-range: U+0100-02BA, U+1E00-1E9F, U+20A0-20C0;
+}
+
+/* Every role repaints the whole screen */
+[data-role] {
+    --ground: #17233f;
+    --ink: #fff4dc;
+    --art: #22335a;
+    --art-line: #3b5288;
+}
+[data-role="batter"] {
+    --ground: #1a3fc4;
+    --art: #f0c987;
+    --art-line: #a8702c;
+}
+[data-role="bowler"] {
+    --ground: #7d1220;
+    --art: #d42c2f;
+    --art-line: #fff4dc;
+}
+[data-role="all-rounder"] {
+    --ground: #0a5c45;
+    --art: #f0c987;
+    --art-line: #a8702c;
+}
+[data-role="wicket-keeper"] {
+    --ground: #f7b815;
+    --ink: #2b1605;
+    --art: #a3561b;
+    --art-line: #6b3109;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+}
+[hidden] {
+    display: none !important;
+}
+body {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: var(--ground);
+    color: var(--ink);
+    font: 600 1.25rem/1.3 "Big Shoulders", "Arial Narrow", sans-serif;
+    letter-spacing: 0.01em;
+    --gutter: clamp(20px, 4vw, 72px);
+}
+
+/* Player scene */
+#stage, .scene {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+}
+.scene {
+    background: var(--ground);
+    color: var(--ink);
+    padding: 88px var(--gutter) var(--bottom-space, 150px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+.scene.arriving {
+    animation: arrive 0.75s cubic-bezier(0.6, 0, 0.25, 1) both;
+}
+@keyframes arrive {
+    from { clip-path: circle(0 at 76% 46%); }
+    to { clip-path: circle(150% at 76% 46%); }
+}
+.copy {
+    position: relative;
+    width: 64%;
+    flex: none;
+}
+.role {
+    font-size: clamp(1.6rem, 3.4vmin + 0.6rem, 3.2rem);
+    font-weight: 700;
+    line-height: 1.1;
+}
+.name {
+    font-weight: 900;
+    line-height: 0.86;
+    letter-spacing: -0.012em;
+    margin: 0.1em 0 0.22em -0.03em;
+    font-size: 8rem; /* app.js fits this to the screen */
+}
+.name span {
+    display: block;
+    width: max-content;
+}
+.price {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.5em;
+    padding: 0.16em 0.5em 0.2em;
+    background: var(--ink);
+    color: var(--ground);
+    font-size: clamp(2.4rem, 7vmin, 5.5rem);
+    font-weight: 900;
+    line-height: 1.05;
+}
+.price small {
+    font-size: 0.46em;
+    font-weight: 700;
+}
+.note {
+    font-size: clamp(1.4rem, 3vmin, 2.2rem);
+    max-width: 24em;
+}
+
+/* Illustrations */
+.art {
+    position: absolute;
+    inset: 0;
+}
+symbol {
+    overflow: visible;
+}
+.art svg {
+    position: absolute;
+    overflow: visible;
+}
+.art .ball {
+    width: 92vmin;
+    height: 92vmin;
+    right: -14vmin;
+    top: calc(46% - 46vmin);
+    transform: rotate(-18deg);
+}
+.art .bat {
+    height: 118vmin;
+    width: 30.5vmin;
+    right: 17vmin;
+    top: -8vmin;
+    transform: rotate(24deg);
+}
+.art .stumps {
+    height: 84vmin;
+    width: 60vmin;
+    right: 6vmin;
+    bottom: 0;
+}
+[data-role="all-rounder"] .ball {
+    --art: #d42c2f;
+    --art-line: #fff4dc;
+    width: 34vmin;
+    height: 34vmin;
+    right: 4vmin;
+    top: 50%;
+}
+
+/* Header and footer sit on top of the scene */
+.top, .bottom {
+    position: relative;
+    z-index: 1;
+    padding: 24px var(--gutter);
+}
+.top {
+    display: flex;
+    align-items: baseline;
+    gap: 18px;
+}
+/* A solid band keeps the progress and buttons clear of the artwork */
+.bottom {
+    background: var(--ground);
+    transition: background-color 0.5s;
+}
+.top h1 {
+    font-size: clamp(1.6rem, 3.2vmin, 2.6rem);
+    font-weight: 800;
+    line-height: 1.1;
+}
+#stats {
+    font-size: clamp(1.25rem, 2.6vmin, 2rem);
+    font-variant-numeric: tabular-nums;
+}
+.error {
+    margin-bottom: 12px;
+    padding: 10px 16px;
+    background: #fff4dc;
+    color: #8c1119;
+    font-weight: 700;
+}
+/* One tick per player in the auction */
+.progress {
+    display: flex;
+    gap: clamp(1px, 0.2vw, 3px);
+    height: 14px;
+    margin-bottom: 18px;
+}
+.progress i {
+    flex: 1;
+    background: var(--ink);
+    opacity: 0.35;
+}
+.progress i.called {
+    opacity: 1;
+}
+
+button {
+    font: inherit;
+    font-weight: 800;
+    font-size: 1.35rem;
+    letter-spacing: inherit;
+    color: var(--ink);
+    background: var(--ground);
+    border: 3px solid var(--ink);
+    min-height: 56px;
+    padding: 8px 26px;
+    cursor: pointer;
+}
+button:focus-visible, input:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 3px;
+}
+button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+button.solid {
+    background: var(--ink);
+    color: var(--ground);
+}
+button.solid:not(:disabled):active, button.outline:not(:disabled):active {
+    transform: translateY(2px);
+}
+button.quiet {
+    background: none;
+    border: 0;
+    padding: 8px 12px;
+    margin-left: -12px;
+    font-weight: 600;
+    font-size: 1.2rem;
+    min-height: 44px;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+.controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.controls .quiet {
+    margin-right: auto;
+}
+#nextBtn {
+    min-width: 220px;
+}
+
+dialog {
+    margin: auto;
+    width: min(440px, calc(100vw - 40px));
+    border: 0;
+    padding: 28px;
+    --ground: #17233f;
+    --ink: #fff4dc;
+    background: var(--ink);
+    color: var(--ground);
+}
+dialog::backdrop {
+    background: rgb(10 14 28 / 0.6);
+}
+dialog h2 {
+    font-size: 2.2rem;
+    font-weight: 900;
+    line-height: 1;
+    margin-bottom: 10px;
+}
+dialog input {
+    width: 100%;
+    margin-top: 16px;
+    padding: 10px 14px;
+    font: inherit;
+    font-size: 1.6rem;
+    color: inherit;
+    background: #fff;
+    border: 3px solid var(--ground);
+}
+dialog .dialog-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 24px;
+}
+dialog button {
+    flex: 1;
+}
+dialog button.outline {
+    color: var(--ground);
+    background: none;
+    border-color: var(--ground);
+}
+dialog button.solid {
+    color: var(--ink);
+    background: var(--ground);
+    border-color: var(--ground);
+}
+dialog button:focus-visible, dialog input:focus-visible {
+    outline-color: var(--ground);
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+/* Phones held upright: picture on top, player below */
+@media (max-aspect-ratio: 4/5) {
+    .scene {
+        justify-content: flex-end;
+    }
+    .scene.arriving {
+        animation-name: arrive-tall;
+    }
+    .copy {
+        width: 100%;
+    }
+    .art .ball {
+        width: 88vmin;
+        height: 88vmin;
+        right: -22vmin;
+        top: 70px;
+    }
+    .art .bat {
+        height: 120vmin;
+        width: 31vmin;
+        right: 7vmin;
+        top: -27vmin;
+        transform: rotate(38deg);
+    }
+    .art .stumps {
+        height: 60vmin;
+        width: 43vmin;
+        right: 4vmin;
+        bottom: auto;
+        top: 84px;
+    }
+    [data-role="all-rounder"] .ball {
+        right: 6vmin;
+        top: calc(70px + 42vmin);
+        width: 30vmin;
+        height: 30vmin;
+    }
+    .progress {
+        gap: 1px;
+    }
+    .controls {
+        flex-wrap: wrap;
+    }
+    .controls .outline {
+        order: 1;
+    }
+    .controls .solid {
+        order: 2;
+        flex: 1;
+        min-width: 0;
+    }
+    .controls .quiet {
+        order: 3;
+        margin: 0 auto;
+    }
+}
+@keyframes arrive-tall {
+    from { clip-path: circle(0 at 72% 30%); }
+    to { clip-path: circle(150% at 72% 30%); }
+}
+
+/* Phones held sideways */
+@media (max-height: 480px) {
+    .top, .bottom {
+        padding-block: 12px;
+    }
+    .scene {
+        padding-top: 52px;
+    }
+    .progress {
+        height: 8px;
+        margin-bottom: 10px;
+    }
+    button {
+        min-height: 44px;
+        padding-block: 2px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .scene.arriving {
+        animation: none;
+    }
+}
