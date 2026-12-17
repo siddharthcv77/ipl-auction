@@ -1,7 +1,8 @@
 # IPL Auction
 
 Calls players in random order on every connected screen at once. The players
-come from a Google Sheet: every row filled orange, in any tab, is in the auction.
+come from a Google Sheet: every row with Status "Auction", in any tab, is in the auction.
+Cell colours are ignored.
 
 ## Settings (environment variables)
 

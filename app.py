@@ -25,14 +25,14 @@ hosts = set()
 
 
 def load_and_shuffle_players():
-    """Read the orange players from the sheet and shuffle them.
+    """Read the players with Status "Auction" from the sheet and shuffle them.
 
     If the sheet can't be read, the last list that loaded is kept.
     """
     global player_queue, current_index, load_error
     try:
         players = fetch_players(SHEET_URL)
-        load_error = None if players else "No orange players found in the sheet."
+        load_error = None if players else "No players with Status 'Auction' found in the sheet."
         player_queue = players
         print(f"Loaded {len(players)} players", flush=True)
     except Exception as e:
