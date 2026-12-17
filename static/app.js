@@ -226,7 +226,7 @@ el('backBtn').onclick = async () => {
     }
 };
 el('resetBtn').onclick = async () => {
-    if (await ask({ title: 'Start over?', text: 'This re-reads the Google Sheet, reshuffles all players and clears the progress so far.', ok: 'Reset auction' })) {
+    if (await ask({ title: 'Start over?', text: 'This re-reads the Google Sheet, reshuffles all players and erases every sale and unsold mark, for everyone.', ok: 'Reset auction' })) {
         socket.emit('reset_auction');
     }
 };

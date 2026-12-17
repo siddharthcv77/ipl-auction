@@ -40,9 +40,19 @@
     <header class="top">
         <h1>IPL Auction 2026</h1>
         <p id="stats">Connecting…</p>
+        <nav id="tabs">
+            <button data-view="auction" aria-pressed="true">Auction</button>
+            <button data-view="squads">Squads</button>
+            <button data-view="unsold">Unsold</button>
+        </nav>
     </header>
 
+    <div id="board" hidden></div>
+    <dialog id="edit"></dialog>
+
     <footer class="bottom">
+        <p class="error" id="saveWarning" role="alert" hidden></p>
+        <div id="sale"></div>
         <p class="error" id="error" role="alert" hidden></p>
         <div class="progress" id="progress" aria-hidden="true"></div>
         <div class="controls" id="controls" hidden>
@@ -69,5 +79,6 @@
 
     <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
     <script src="{{ url_for('static', filename='app.js') }}"></script>
+    <script src="{{ url_for('static', filename='board.js') }}"></script>
 </body>
 </html>

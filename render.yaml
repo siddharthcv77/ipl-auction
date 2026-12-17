@@ -12,3 +12,7 @@ services:
         sync: false
       - key: HOST_PIN
         sync: false
+      - key: SCRIPT_URL
+        sync: false
+      - key: SCRIPT_KEY
+        sync: false
