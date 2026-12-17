@@ -5,7 +5,7 @@ const ART = {
     'bowler': ['ball'],
     'all-rounder': ['bat', 'ball'],
     'wicket-keeper': ['stumps'],
-    'none': ['ball'],
+    'none': [],
 };
 
 let hostPin = null;   // kept so a dropped connection logs back in by itself
@@ -56,6 +56,13 @@ function make(tag, className, text) {
     return node;
 }
 
+function auctioneer(file) {
+    const img = make('img', 'auctioneer');
+    img.src = `/static/${file}`;
+    img.alt = '';
+    return img;
+}
+
 function roleKey(role) {
     const key = (role || '').trim().toLowerCase().replace(/[\s-]+/g, '-');
     return key in ART ? key : 'none';
@@ -73,6 +80,12 @@ function buildScene(data) {
         art.insertAdjacentHTML('beforeend', `<svg class="${shape}"><use href="#${shape}"/></svg>`);
     }
 
+    if (!player) {
+        const photo = make('figure', 'photo');
+        photo.append(auctioneer('auctioneer.jpg'), make('figcaption', '', 'Photo: Punjab Kings'));
+        art.append(photo);
+    }
+
     const copy = make('div', 'copy');
     const name = make('h2', 'name');
     const lines = player ? nameLines(player.name)
@@ -88,7 +101,9 @@ function buildScene(data) {
         const price = make('p', 'price');
         price.append(make('small', '', 'Base price'),
                      player.base_price ? `₹${player.base_price} Cr` : 'Not set');
-        copy.append(name, price);
+        const offer = make('div', 'offer');
+        offer.append(auctioneer('auctioneer-small.jpg'), price);
+        copy.append(name, offer);
     } else {
         copy.append(name, make('p', 'note', data.complete
             ? `All ${data.total} players have been called.`

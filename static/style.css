@@ -125,6 +125,41 @@ body {
     max-width: 24em;
 }
 
+/* The auctioneer, beside the price */
+.offer {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+.auctioneer {
+    display: block;
+    border-radius: 50%;
+    object-fit: cover;
+}
+.offer .auctioneer {
+    width: clamp(68px, 13vmin, 150px);
+    height: clamp(68px, 13vmin, 150px);
+    border: clamp(3px, 0.5vmin, 6px) solid var(--ink);
+}
+
+/* ...and large on the start and end screens */
+.photo {
+    position: absolute;
+    width: 54vmin;
+    right: 8vmin;
+    top: calc(46% - 31vmin);
+    text-align: center;
+}
+.photo .auctioneer {
+    width: 100%;
+    aspect-ratio: 1;
+    border: 1.2vmin solid var(--ink);
+}
+.photo figcaption {
+    margin-top: 10px;
+    font-size: 1rem;
+}
+
 /* Illustrations */
 .art {
     position: absolute;
@@ -360,6 +395,11 @@ dialog button:focus-visible, dialog input:focus-visible {
         width: 30vmin;
         height: 30vmin;
     }
+    .photo {
+        width: 50vmin;
+        right: 6vmin;
+        top: 72px;
+    }
     .progress {
         gap: 1px;
     }
@@ -386,6 +426,13 @@ dialog button:focus-visible, dialog input:focus-visible {
 
 /* Phones held sideways */
 @media (max-height: 480px) {
+    .photo {
+        width: 48vmin;
+        top: 52px;
+    }
+    .photo figcaption {
+        margin-top: 4px;
+    }
     .top, .bottom {
         padding-block: 12px;
     }
