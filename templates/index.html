@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html>
 <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>IPL Auction</title>
     <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
     <style>
@@ -37,6 +39,39 @@
             font-weight: bold;
             color: #667eea;
             margin-bottom: 15px;
+        }
+        .player-role {
+            font-size: 18px;
+            color: #666;
+            margin-bottom: 15px;
+        }
+        .error-message {
+            color: #dc3545;
+            font-weight: bold;
+            text-align: center;
+        }
+        .host-link {
+            display: block;
+            width: auto;
+            margin: 20px auto 0;
+            padding: 8px;
+            background: none;
+            color: #595959;
+            font-size: 14px;
+            font-weight: normal;
+            text-decoration: underline;
+        }
+        .host-link:hover {
+            background: none;
+            transform: none;
+        }
+        [hidden] {
+            display: none !important;
+        }
+        @media (max-width: 480px) {
+            .container {
+                padding: 24px 16px;
+            }
         }
         .base-price {
             font-size: 24px;
@@ -82,76 +117,99 @@
 </head>
 <body>
     <div class="container">
-        <h1>🏏 IPL Auction 2025</h1>
+        <h1>🏏 IPL Auction 2026</h1>
         
         <div class="stats" id="stats">
             Waiting for players...
         </div>
         
-        <div class="player-card" id="playerCard">
-            <p style="color: #999;">Click "Next Player" to start the auction</p>
+        <p class="error-message" id="error" hidden></p>
+
+        <div class="player-card" id="playerCard" aria-live="polite"></div>
+
+        <div id="controls" hidden>
+            <div style="display: flex; gap: 10px;">
+                <button id="backBtn" onclick="backPlayer()" style="flex: 1; background: #ffc107; color: #333;">← Back</button>
+                <button id="nextBtn" onclick="nextPlayer()" style="flex: 1;">Next Player →</button>
+            </div>
+            <button onclick="resetAuction()" style="margin-top: 10px; width: 100%; background: #dc3545;">Reset Auction</button>
         </div>
-        
-        <div style="display: flex; gap: 10px;">
-            <button id="backBtn" onclick="backPlayer()" style="flex: 1; background: #ffc107; color: #333;">← Back</button>
-            <button id="nextBtn" onclick="nextPlayer()" style="flex: 1;">Next Player →</button>
-        </div>
-        <button onclick="resetAuction()" style="margin-top: 10px; width: 100%; background: #dc3545;">Reset Auction</button>
+        <button class="host-link" id="hostLink" onclick="hostLogin()" hidden>I'm running the auction</button>
     </div>
 
     <script>
         const socket = io();
-        
+        const el = id => document.getElementById(id);
+        let isHost = false;
+        let hostPin = null;  // kept so a dropped connection logs back in by itself
+
         socket.on('connect', function() {
-            console.log('Connected to auction server');
+            if (hostPin) socket.emit('host_login', hostPin);
         });
-        
+
+        socket.on('disconnect', function() {
+            el('stats').textContent = 'Connection lost. Reconnecting...';
+        });
+
+        socket.on('host_status', function(data) {
+            isHost = data.is_host;
+            el('controls').hidden = !isHost;
+            el('hostLink').hidden = isHost;
+            if (data.wrong_pin) {
+                hostPin = null;
+                alert('Wrong PIN');
+            }
+        });
+
         socket.on('auction_state', function(data) {
-            updateStats(data.remaining_players, data.total_players);
+            const card = el('playerCard');
+            card.replaceChildren();
+            if (data.player) {
+                addLine(card, 'player-name', data.player.name);
+                addLine(card, 'player-role', data.player.role);
+                addLine(card, 'base-price', data.player.base_price
+                    ? `Base Price: ₹${data.player.base_price} Cr`
+                    : 'Base Price: not set');
+            } else if (data.complete) {
+                addLine(card, 'complete-message', 'All players have been called!');
+            } else {
+                addLine(card, 'player-role', 'The auction has not started yet');
+            }
+
+            el('stats').textContent = `Players Remaining: ${data.remaining} / ${data.total}`;
+            el('error').textContent = data.error || '';
+            el('error').hidden = !data.error;
+            el('nextBtn').disabled = data.complete;
+            el('backBtn').disabled = !data.can_go_back;
         });
-        
-        socket.on('new_player', function(data) {
-            document.getElementById('playerCard').innerHTML = `
-                <div class="player-name">${data.name}</div>
-                <div class="base-price">Base Price: ₹${data.base_price} Cr</div>
-            `;
-            updateStats(data.remaining, data.total);
-        });
-        
-        socket.on('auction_complete', function(data) {
-            document.getElementById('playerCard').innerHTML = `
-                <div class="complete-message">${data.message}</div>
-            `;
-            document.getElementById('nextBtn').disabled = true;
-        });
-        
-        socket.on('auction_reset', function(data) {
-            document.getElementById('playerCard').innerHTML = `
-                <p style="color: #999;">Auction reset! Click "Next Player" to continue</p>
-            `;
-            document.getElementById('nextBtn').disabled = false;
-            updateStats(data.total_players, data.total_players);
-        });
-        
+
+        function addLine(parent, className, text) {
+            const line = document.createElement('div');
+            line.className = className;
+            line.textContent = text;
+            parent.appendChild(line);
+        }
+
+        function hostLogin() {
+            hostPin = prompt('Enter the host PIN');
+            if (hostPin) socket.emit('host_login', hostPin);
+        }
+
         function nextPlayer() {
             if (confirm('Ready to call the next player?')) {
                 socket.emit('next_player');
             }
         }
-        
-        function resetAuction() {
-            if (confirm('Are you sure you want to reset and reshuffle?')) {
-                socket.emit('reset_auction');
-            }
-        }
-        
-        function updateStats(remaining, total) {
-            document.getElementById('stats').innerHTML = 
-                `Players Remaining: ${remaining} / ${total}`;
-        }
+
         function backPlayer() {
             if (confirm('Go back to the previous player?')) {
                 socket.emit('back_player');
+            }
+        }
+
+        function resetAuction() {
+            if (confirm('Start over? This re-reads the Google Sheet and reshuffles all players.')) {
+                socket.emit('reset_auction');
             }
         }
     </script>

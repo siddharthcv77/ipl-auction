@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: ipl-auction
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn --worker-class gthread -w 1 --threads 100 app:app
+    envVars:
+      # Render asks for these two when the app is first created
+      - key: SHEET_URL
+        sync: false
+      - key: HOST_PIN
+        sync: false
