@@ -13,16 +13,24 @@ RETAINED = {
 }
 
 
+# Squad rules. Retained players count too.
+QUOTA = {"squad": 16, "keeper_batter": 5, "all_rounder": 2, "bowler": 4, "max_overseas": 4}
+
+
 def key(name):
     return re.sub(r"[^a-z]", "", name.lower())
 
 
 RETAINED_KEYS = {key(p[0]) for squad in RETAINED.values() for p in squad}
 RETAINED_KEYS |= {"saisudharsan", "vaibhavsuryavanshi"}  # other spellings
+# Used only if the sheet has no Nationality for a retained player
+RETAINED_OVERSEAS = {key(n) for n in ("Jos Buttler", "Rashid Khan", "Heinrich Klaasen")}
 
 
-def new_state(players=()):
-    return {"queue": list(players), "index": -1, "round": 1, "sold": {}, "unsold": {}}
+def new_state(players=(), nationality=None):
+    """nationality: {player name: is overseas} from the sheet, for retained players."""
+    nat = {key(n): o for n, o in (nationality or {}).items()}
+    return {"queue": list(players), "index": -1, "round": 1, "sold": {}, "unsold": {}, "nat": nat}
 
 
 def left(state, team):
@@ -53,7 +61,8 @@ def record(state, k, team, price, prev):
     if prev != mark(state, k):
         return "Someone else just updated this player. Check the result and try again."
     base = player["base_price"]
-    info = {"name": player["name"], "role": player["role"], "base_price": base}
+    info = {"name": player["name"], "role": player["role"], "base_price": base,
+            "overseas": bool(player.get("overseas"))}
     if team is None:
         state["sold"].pop(k, None)
         state["unsold"][k] = {**info, "round": state["round"]}
@@ -78,23 +87,27 @@ def record(state, k, team, price, prev):
 def summary(state):
     teams = []
     for team, kept in RETAINED.items():
-        squad = [{"name": n, "role": r, "price": v / 10, "retained": True} for n, r, v in kept]
+        squad = [{"name": n, "role": r, "price": v / 10, "retained": True,
+                  "overseas": state["nat"].get(key(n), key(n) in RETAINED_OVERSEAS)}
+                 for n, r, v in kept]
         squad += [{"name": s["name"], "role": s["role"], "price": s["price"] / 10,
-                   "key": k, "mark": mark(state, k)}
+                   "overseas": s.get("overseas", False), "key": k, "mark": mark(state, k)}
                   for k, s in state["sold"].items() if s["team"] == team]
         teams.append({"name": team, "left": left(state, team) / 10, "squad": squad})
     unsold = [{**u, "key": k, "mark": mark(state, k)} for k, u in state["unsold"].items()]
-    return {"teams": teams, "unsold": unsold}
+    return {"teams": teams, "unsold": unsold, "quota": QUOTA}
 
 
 def result_rows(state):
     """Rows for the downloadable results file."""
-    rows = [["Team", "Player", "Role", "Type", "Price (Cr)", "Purse left (Cr)"]]
+    rows = [["Team", "Player", "Role", "Type", "Nationality", "Price (Cr)", "Purse left (Cr)"]]
     snapshot = summary(state)
     for t in snapshot["teams"]:
         for p in t["squad"]:
             rows.append([t["name"], p["name"], p["role"],
-                         "Retained" if p.get("retained") else "Auction", p["price"], t["left"]])
+                         "Retained" if p.get("retained") else "Auction",
+                         "Overseas" if p.get("overseas") else "Indian", p["price"], t["left"]])
     for u in snapshot["unsold"]:
-        rows.append(["Unsold", u["name"], u["role"], "Unsold", "", ""])
+        rows.append(["Unsold", u["name"], u["role"], "Unsold",
+                     "Overseas" if u.get("overseas") else "Indian", "", ""])
     return rows

@@ -1,4 +1,4 @@
-/* Recording sales, squads and unsold players. Uses el, make, socket and layout from app.js */
+/* Recording sales, squads and unsold players. Uses el, make, socket, layout and planeIcon from app.js */
 let latest = null, host = false, view = 'auction', saleShown = '';
 const picked = new Set();
 const cr = n => `₹${n} Cr`;
@@ -99,7 +99,8 @@ const SORTS = [
     ['role', 'Role'],
 ];
 const SOURCES = [['all', 'All'], ['retained', 'Retained'], ['bought', 'Auction buys']];
-const filters = { sort: 'default', role: 'all', source: 'all' };
+const NATIONS = [['all', 'All'], ['overseas', 'Overseas'], ['indian', 'Indian']];
+const filters = { sort: 'default', role: 'all', source: 'all', nat: 'all' };
 let boardBody = null, filterBar = null;
 
 const roleRank = role => {
@@ -120,6 +121,8 @@ function passesFilters(p) {
     if (filters.role !== 'all' && p.role !== filters.role) return false;
     if (filters.source === 'retained' && !p.retained) return false;
     if (filters.source === 'bought' && p.retained) return false;
+    if (filters.nat === 'overseas' && !p.overseas) return false;
+    if (filters.nat === 'indian' && p.overseas) return false;
     return true;
 }
 
@@ -154,7 +157,8 @@ function buildBoard() {
 
     filterBar.append(sortField,
         chips('Role', [['all', 'All'], ...ROLES.map(r => [r, r])], 'role'),
-        chips('Squad', SOURCES, 'source'));
+        chips('Squad', SOURCES, 'source'),
+        chips('Nationality', NATIONS, 'nat'));
 
     const download = make('a', 'download', 'Download CSV');
     download.href = '/results.csv';
@@ -170,14 +174,20 @@ function tag(text, kind) {
     return make('span', `tag ${kind}`, text);
 }
 
-function playerItem(p, { kind, label, amount, amountLabel, change, pick }) {
+function playerItem(p, { kind, label, amount, amountLabel, change, pick, number }) {
     const item = make('li', `p ${kind}`);
     if (pick) item.append(pick);
+    item.append(make('span', 'p-no', number));
 
     const main = make('div', 'p-main');
     main.append(make('span', 'p-name', p.name));
     const meta = make('div', 'p-meta');
     meta.append(tag(p.role || 'Role not set', 'role-tag'), tag(label, kind));
+    if (p.overseas) {
+        const flag = tag('', 'overseas-tag');
+        flag.append(planeIcon(), 'Overseas');
+        meta.append(flag);
+    }
     if (change) meta.append(change);
     main.append(meta);
 
@@ -187,15 +197,66 @@ function playerItem(p, { kind, label, amount, amountLabel, change, pick }) {
     return item;
 }
 
+/* Which of the squad rules a role counts towards */
+function roleGroup(role) {
+    const r = (role || '').toLowerCase();
+    if (/all.?round|^ar$/.test(r)) return 'all_rounder';
+    if (/keeper|^wk$|bat/.test(r)) return 'keeper_batter';
+    if (/bowl/.test(r)) return 'bowler';
+    return '';
+}
+
+function quotaChecks(squad, q) {
+    const inGroup = group => squad.filter(p => roleGroup(p.role) === group).length;
+    return [
+        { label: 'Keepers + Batters', rule: `min ${q.keeper_batter}`, have: inGroup('keeper_batter'), need: q.keeper_batter, type: 'min' },
+        { label: 'All Rounders', rule: `min ${q.all_rounder}`, have: inGroup('all_rounder'), need: q.all_rounder, type: 'min' },
+        { label: 'Bowlers', rule: `min ${q.bowler}`, have: inGroup('bowler'), need: q.bowler, type: 'min' },
+        { label: 'Overseas', rule: `max ${q.max_overseas}`, have: squad.filter(p => p.overseas).length, need: q.max_overseas, type: 'max' },
+        { label: 'Squad size', rule: `exactly ${q.squad}`, have: squad.length, need: q.squad, type: 'exact' },
+    ].map(c => ({
+        ...c,
+        met: c.type === 'min' ? c.have >= c.need : c.type === 'max' ? c.have <= c.need : c.have === c.need,
+        over: c.type !== 'min' && c.have > c.need,
+    }));
+}
+
+function quotaPanel(squad, q) {
+    const checks = quotaChecks(squad, q);
+    const panel = make('div', 'quota');
+    const title = make('p', 'quota-title');
+    title.append(make('span', '', 'Quota'),
+                 make('span', '', `${checks.filter(c => c.met).length} of ${checks.length} met`));
+    panel.append(title);
+    for (const c of checks) {
+        const row = make('div', `q-row${c.met ? ' met' : ''}${c.over ? ' over' : ''}`);
+        const label = make('span', 'q-label', c.label);
+        label.append(make('small', '', c.rule));
+        const bar = make('span', 'q-bar');
+        const fill = make('i');
+        fill.style.setProperty('--pct', `${Math.min(c.have / c.need, 1) * 100}%`);
+        bar.append(fill);
+        row.append(label, bar, make('span', 'q-val', `${c.have}/${c.need}${c.met ? ' ✓' : ''}`));
+        panel.append(row);
+    }
+    return panel;
+}
+
 function squadCard(t) {
     const retained = t.squad.filter(p => p.retained).length;
     const card = make('section', 'team-card');
     const head = make('header', 'team-head');
     const purse = make('p', 'purse');
     purse.append(make('small', '', 'Purse left'), cr(t.left));
-    head.append(make('h2', '', t.name), purse);
+    const slotsLeft = latest.quota.squad - t.squad.length;
+    const slots = make('p', `purse slots${slotsLeft < 0 ? ' over' : ''}`);
+    slots.append(make('small', '', 'Slots left'), `${slotsLeft}/${latest.quota.squad}`);
+    const stats = make('div', 'head-stats');
+    stats.append(slots, purse);
+    head.append(make('h2', '', t.name), stats);
     card.append(head, make('p', 'counts',
-        `${t.squad.length} players: ${retained} retained, ${t.squad.length - retained} bought`));
+        `${t.squad.length} players: ${retained} retained, ${t.squad.length - retained} bought`),
+        quotaPanel(t.squad, latest.quota));
 
     const shown = sortPlayers(t.squad.filter(passesFilters));
     if (!shown.length) {
@@ -203,15 +264,16 @@ function squadCard(t) {
         return card;
     }
     const list = make('ul', 'plist');
-    for (const p of shown) {
+    shown.forEach((p, i) => {
         list.append(playerItem(p, {
+            number: i + 1,
             kind: p.retained ? 'retained' : 'bought',
             label: p.retained ? 'Retained' : 'Auction buy',
             amount: cr(p.price),
             amountLabel: p.retained ? 'Retained at' : 'Sold for',
             change: p.retained ? null : changeButton(p, p.mark),
         }));
-    }
+    });
     card.append(list);
     return card;
 }
@@ -225,7 +287,7 @@ function unsoldCard() {
         return card;
     }
     const list = make('ul', 'plist');
-    for (const u of latest.unsold) {
+    latest.unsold.forEach((u, i) => {
         let pick = null;
         if (canPick) {
             pick = make('input');
@@ -235,6 +297,7 @@ function unsoldCard() {
             pick.onchange = () => pick.checked ? picked.add(u.key) : picked.delete(u.key);
         }
         list.append(playerItem(u, {
+            number: i + 1,
             kind: 'unsold',
             label: 'Unsold',
             amount: u.base_price ? cr(u.base_price) : 'Not set',
@@ -242,7 +305,7 @@ function unsoldCard() {
             change: changeButton(u, u.mark),
             pick,
         }));
-    }
+    });
     card.append(list);
     if (canPick) {
         const again = make('button', 'solid again', 'Re-auction ticked players');
