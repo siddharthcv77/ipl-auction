@@ -1,9 +1,11 @@
+import csv
 import hmac
+import io
 import os
 import random
 import threading
 
-from flask import Flask, render_template, request
+from flask import Flask, Response, render_template, request
 from flask_socketio import SocketIO, emit
 
 import league
@@ -21,8 +23,7 @@ HOST_PIN = os.getenv("HOST_PIN", "")
 # The auction lives in memory, so the app must run as a single process.
 lock = threading.Lock()
 state = league.new_state()
-store = league.Store(lambda warning: socketio.emit("save_status", warning))
-loaded = False  # nothing is saved until the earlier results have been read
+loaded = False  # the player list is read from the sheet on first use
 load_error = None
 hosts = set()
 
@@ -48,18 +49,10 @@ def read_sheet():
 
 
 def ensure_loaded():
-    global state, loaded, load_error
-    if loaded:
-        return True
-    try:
-        saved = store.load()
-    except Exception as e:
-        load_error = "Could not read the saved results. Reload the page to try again."
-        print(f"Error loading results: {e}", flush=True)
-        return False
-    loaded, load_error = True, None
-    state = saved or league.new_state(read_sheet() or [])
-    return True
+    global state, loaded
+    if not loaded:
+        loaded = True
+        state = league.new_state(read_sheet() or [])
 
 
 def auction_state():
@@ -94,9 +87,7 @@ def is_host():
     return not HOST_PIN or request.sid in hosts
 
 
-def publish(save=True):
-    if save:
-        store.save(state)
+def publish():
     socketio.emit("auction_state", auction_state())
 
 
@@ -105,10 +96,26 @@ def index():
     return render_template("index.html")
 
 
+def csv_safe(value):
+    """Stops spreadsheet apps from running a cell that starts like a formula."""
+    text = str(value)
+    return "'" + text if text[:1] in ("=", "+", "-", "@") else value
+
+
+@app.route("/results.csv")
+def results_csv():
+    with lock:
+        ensure_loaded()
+        rows = league.result_rows(state)
+    out = io.StringIO()
+    csv.writer(out).writerows([rows[0]] + [[csv_safe(c) for c in r] for r in rows[1:]])
+    return Response("\ufeff" + out.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": "attachment; filename=ipl-auction-results.csv"})
+
+
 @socketio.on("connect")
 def handle_connect():
     emit("host_status", {"is_host": is_host()})
-    emit("save_status", store.warning)
     with lock:
         ensure_loaded()
         emit("auction_state", auction_state())
@@ -133,8 +140,7 @@ def handle_host_login(pin):
 def handle_record(data):
     """Returns an error message to the sender, or None"""
     with lock:
-        if not ensure_loaded():
-            return load_error
+        ensure_loaded()
         error = league.record(state, str(data.get("key")), data.get("team"),
                               data.get("price"), data.get("prev"))
         if not error:
@@ -148,8 +154,7 @@ def handle_next_player():
     if not is_host():
         return
     with lock:
-        if not ensure_loaded():
-            return
+        ensure_loaded()
         queue, i = state["queue"], state["index"]
         if i == -1 and state["round"] == 1 and not (state["sold"] or state["unsold"]):
             # Pick up any sheet edits made since the app started
@@ -169,7 +174,8 @@ def handle_back_player():
     if not is_host():
         return
     with lock:
-        if ensure_loaded() and state["index"] > 0:
+        ensure_loaded()
+        if state["index"] > 0:
             state["index"] -= 1
             publish()
 
@@ -180,7 +186,8 @@ def handle_reauction(keys):
     if not is_host():
         return
     with lock:
-        if not ensure_loaded() or state["index"] < len(state["queue"]):
+        ensure_loaded()
+        if state["index"] < len(state["queue"]):
             return
         chosen = [{f: u[f] for f in ("name", "role", "base_price")}
                   for k, u in state["unsold"].items() if k in keys]
@@ -196,12 +203,11 @@ def handle_reset():
     if not is_host():
         return
     with lock:
-        if not ensure_loaded():
-            return
+        ensure_loaded()
         fresh = read_sheet()
         if fresh is not None:
             state = league.new_state(fresh)
-        publish(save=fresh is not None)
+        publish()
 
 
 with lock:

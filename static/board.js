@@ -1,4 +1,4 @@
-/* Recording sales, squads and unsold players. Uses el, make and socket from app.js */
+/* Recording sales, squads and unsold players. Uses el, make, socket and layout from app.js */
 let latest = null, host = false, view = 'auction', saleShown = '';
 const picked = new Set();
 const cr = n => `₹${n} Cr`;
@@ -89,54 +89,163 @@ function showSale() {
     }
 }
 
-function row(p, note, extra) {
-    const item = make('li');
-    const info = make('span', 'who', p.name);
-    info.append(make('small', '', p.role || 'Role not set'));
-    item.append(info, make('span', '', note));
-    if (extra) item.append(extra);
+/* ---------- Squads and unsold board ---------- */
+
+const ROLES = ['Batter', 'Wicket Keeper', 'All Rounder', 'Bowler'];
+const SORTS = [
+    ['default', 'Retained first'],
+    ['price-desc', 'Price: high to low'],
+    ['price-asc', 'Price: low to high'],
+    ['role', 'Role'],
+];
+const SOURCES = [['all', 'All'], ['retained', 'Retained'], ['bought', 'Auction buys']];
+const filters = { sort: 'default', role: 'all', source: 'all' };
+let boardBody = null, filterBar = null;
+
+const roleRank = role => {
+    const i = ROLES.indexOf(role);
+    return i < 0 ? ROLES.length : i;
+};
+
+function sortPlayers(list) {
+    const compare = {
+        'price-desc': (a, b) => b.price - a.price,
+        'price-asc': (a, b) => a.price - b.price,
+        'role': (a, b) => roleRank(a.role) - roleRank(b.role) || b.price - a.price,
+    }[filters.sort];
+    return compare ? [...list].sort(compare) : list;
+}
+
+function passesFilters(p) {
+    if (filters.role !== 'all' && p.role !== filters.role) return false;
+    if (filters.source === 'retained' && !p.retained) return false;
+    if (filters.source === 'bought' && p.retained) return false;
+    return true;
+}
+
+function chips(label, options, name) {
+    const group = make('div', 'field');
+    group.append(make('span', '', label));
+    const list = make('div', 'chips');
+    list.setAttribute('role', 'group');
+    list.setAttribute('aria-label', label);
+    for (const [value, text] of options) {
+        const chip = make('button', '', text);
+        chip.type = 'button';
+        chip.dataset.filter = name;
+        chip.dataset.value = value;
+        chip.onclick = () => { filters[name] = value; showBoard(); };
+        list.append(chip);
+    }
+    group.append(list);
+    return group;
+}
+
+function buildBoard() {
+    const board = el('board');
+    filterBar = make('div', 'filters');
+
+    const sortField = make('label', 'field');
+    sortField.append(make('span', '', 'Sort by'));
+    const select = make('select');
+    for (const [value, text] of SORTS) select.append(new Option(text, value));
+    select.onchange = () => { filters.sort = select.value; showBoard(); };
+    sortField.append(select);
+
+    filterBar.append(sortField,
+        chips('Role', [['all', 'All'], ...ROLES.map(r => [r, r])], 'role'),
+        chips('Squad', SOURCES, 'source'));
+
+    const download = make('a', 'download', 'Download CSV');
+    download.href = '/results.csv';
+    download.setAttribute('download', '');
+
+    const bar = make('div', 'board-bar');
+    bar.append(filterBar, download);
+    boardBody = make('div', 'board-body');
+    board.replaceChildren(bar, boardBody);
+}
+
+function tag(text, kind) {
+    return make('span', `tag ${kind}`, text);
+}
+
+function playerItem(p, { kind, label, amount, amountLabel, change, pick }) {
+    const item = make('li', `p ${kind}`);
+    if (pick) item.append(pick);
+
+    const main = make('div', 'p-main');
+    main.append(make('span', 'p-name', p.name));
+    const meta = make('div', 'p-meta');
+    meta.append(tag(p.role || 'Role not set', 'role-tag'), tag(label, kind));
+    if (change) meta.append(change);
+    main.append(meta);
+
+    const price = make('div', 'amount');
+    price.append(make('small', '', amountLabel), amount);
+    item.append(main, price);
     return item;
 }
 
-function showBoard() {
-    const board = el('board');
-    board.hidden = view === 'auction';
-    for (const tab of el('tabs').children) tab.setAttribute('aria-pressed', tab.dataset.view === view);
-    if (!latest || board.hidden) return;
-    board.replaceChildren();
-    if (view === 'squads') {
-        for (const t of latest.teams) {
-            const section = make('section');
-            const list = make('ul');
-            for (const p of t.squad) {
-                list.append(row(p, cr(p.price) + (p.retained ? ', retained' : ''),
-                                p.retained ? null : changeButton(p, p.mark)));
-            }
-            section.append(make('h2', '', t.name),
-                           make('p', 'left', `${cr(t.left)} left, ${t.squad.length} players`), list);
-            board.append(section);
-        }
-        return;
+function squadCard(t) {
+    const retained = t.squad.filter(p => p.retained).length;
+    const card = make('section', 'team-card');
+    const head = make('header', 'team-head');
+    const purse = make('p', 'purse');
+    purse.append(make('small', '', 'Purse left'), cr(t.left));
+    head.append(make('h2', '', t.name), purse);
+    card.append(head, make('p', 'counts',
+        `${t.squad.length} players: ${retained} retained, ${t.squad.length - retained} bought`));
+
+    const shown = sortPlayers(t.squad.filter(passesFilters));
+    if (!shown.length) {
+        card.append(make('p', 'empty', 'No players match these filters.'));
+        return card;
     }
-    const section = make('section');
-    const list = make('ul');
+    const list = make('ul', 'plist');
+    for (const p of shown) {
+        list.append(playerItem(p, {
+            kind: p.retained ? 'retained' : 'bought',
+            label: p.retained ? 'Retained' : 'Auction buy',
+            amount: cr(p.price),
+            amountLabel: p.retained ? 'Retained at' : 'Sold for',
+            change: p.retained ? null : changeButton(p, p.mark),
+        }));
+    }
+    card.append(list);
+    return card;
+}
+
+function unsoldCard() {
+    const card = make('section', 'team-card wide');
     const canPick = host && latest.complete;
-    for (const u of latest.unsold) {
-        const item = row(u, u.base_price ? `Base ${cr(u.base_price)}` : '', changeButton(u, u.mark));
-        if (canPick) {
-            const box = make('input');
-            box.type = 'checkbox';
-            box.checked = picked.has(u.key);
-            box.setAttribute('aria-label', `Re-auction ${u.name}`);
-            box.onchange = () => box.checked ? picked.add(u.key) : picked.delete(u.key);
-            item.prepend(box);
-        }
-        list.append(item);
+    card.append(make('h2', '', `Unsold (${latest.unsold.length})`));
+    if (!latest.unsold.length) {
+        card.append(make('p', 'empty', 'No unsold players.'));
+        return card;
     }
-    section.append(make('h2', '', `Unsold (${latest.unsold.length})`), list);
-    if (!latest.unsold.length) section.append(make('p', '', 'No unsold players.'));
-    else if (canPick) {
-        const again = make('button', 'solid', 'Re-auction ticked players');
+    const list = make('ul', 'plist');
+    for (const u of latest.unsold) {
+        let pick = null;
+        if (canPick) {
+            pick = make('input');
+            pick.type = 'checkbox';
+            pick.checked = picked.has(u.key);
+            pick.setAttribute('aria-label', `Re-auction ${u.name}`);
+            pick.onchange = () => pick.checked ? picked.add(u.key) : picked.delete(u.key);
+        }
+        list.append(playerItem(u, {
+            kind: 'unsold',
+            label: 'Unsold',
+            amount: u.base_price ? cr(u.base_price) : 'Not set',
+            amountLabel: 'Base price',
+            change: changeButton(u, u.mark),
+            pick,
+        }));
+    }
+    card.append(list);
+    if (canPick) {
+        const again = make('button', 'solid again', 'Re-auction ticked players');
         again.onclick = () => {
             if (!picked.size) return;
             socket.emit('reauction', [...picked]);
@@ -144,10 +253,31 @@ function showBoard() {
             view = 'auction';
             showBoard();
         };
-        section.append(again);
-    } else section.append(make('p', '', 'The host can re-auction these once the round is over.'));
-    board.append(section);
+        card.append(again);
+    } else {
+        card.append(make('p', 'empty', 'The host can re-auction these once the round is over.'));
+    }
+    return card;
 }
+
+function showBoard() {
+    const board = el('board');
+    board.hidden = view === 'auction';
+    document.body.classList.toggle('board-open', !board.hidden);
+    for (const tab of el('tabs').children) tab.setAttribute('aria-pressed', tab.dataset.view === view);
+    if (!latest || board.hidden) return;
+    if (!boardBody) buildBoard();
+
+    board.style.setProperty('--board-top', `${document.querySelector('.top').offsetHeight}px`);
+    filterBar.hidden = view !== 'squads';
+    filterBar.querySelector('select').value = filters.sort;
+    for (const chip of filterBar.querySelectorAll('[data-filter]')) {
+        chip.setAttribute('aria-pressed', filters[chip.dataset.filter] === chip.dataset.value);
+    }
+    boardBody.replaceChildren(...(view === 'squads' ? latest.teams.map(squadCard) : [unsoldCard()]));
+}
+addEventListener('resize', () => { if (!el('board').hidden) showBoard(); });
+document.fonts.ready.then(() => { if (!el('board').hidden) showBoard(); });
 
 socket.on('auction_state', data => {
     latest = data;
@@ -158,11 +288,6 @@ socket.on('auction_state', data => {
     layout();
 });
 socket.on('host_status', data => { host = data.is_host; showBoard(); });
-socket.on('save_status', warning => {
-    el('saveWarning').textContent = warning || '';
-    el('saveWarning').hidden = !warning;
-    layout();
-});
 for (const tab of el('tabs').children) {
     tab.onclick = () => { view = tab.dataset.view; showBoard(); };
 }
