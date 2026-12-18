@@ -9,12 +9,15 @@ Cell colours are ignored.
 | Name | Meaning |
 |---|---|
 | `SHEET_URL` | Link to the Google Sheet. Share it as "Anyone with the link: Viewer". |
-| `HOST_PIN` | PIN for the person running the auction. Everyone else only watches. If unset, anyone can control it. |
+
+The host PIN is **0710**, set as `HOST_PIN` in `app.py`. Only the person who enters it can
+call players, record results, re-auction or reset. Everyone else, including anyone who picks
+"I'm a Player", only watches.
 
 ## Run it locally
 
     pip install -r requirements.txt
-    SHEET_URL="https://docs.google.com/spreadsheets/d/..." HOST_PIN=1234 python app.py
+    SHEET_URL="https://docs.google.com/spreadsheets/d/..." python app.py
 
 Then open http://localhost:5000.
 

@@ -10,12 +10,14 @@ const ART = {
 
 let hostPin = null;   // kept so a dropped connection logs back in by itself
 let triedPin = null;
+let playerMode = false;  // chose "I'm a Player": this screen only watches
 let shown = null;     // what the stage is showing, to spot real changes
 
 /* ---------- Server messages ---------- */
 
 socket.on('connect', () => {
     if (hostPin) socket.emit('host_login', hostPin);
+    else if (playerMode) socket.emit('player_mode');
 });
 
 socket.on('disconnect', () => {
@@ -25,13 +27,16 @@ socket.on('disconnect', () => {
 socket.on('host_status', data => {
     // While a saved PIN is logging back in, the first status still says "not host"
     el('controls').hidden = !data.is_host;
-    el('hostLink').hidden = data.is_host;
+    el('who').hidden = data.is_host;
     if (data.is_host) {
         hostPin = triedPin || hostPin;
+        playerMode = false;
     } else if (data.wrong_pin) {
         hostPin = triedPin = null;
         hostLogin('That PIN is wrong. Try again.');
     }
+    el('playerLink').hidden = playerMode;
+    el('viewing').hidden = !playerMode;
     layout();
 });
 
@@ -70,9 +75,22 @@ function planeIcon() {
     return icon;
 }
 
+function capIcon() {
+    const icon = make('span', 'cap-wrap');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.innerHTML = '<svg class="cap" viewBox="0 0 24 24"><use href="#cap"/></svg>';
+    return icon;
+}
+
 function overseasBadge() {
     const badge = make('p', 'overseas-badge');
     badge.append(planeIcon(), make('span', '', 'Overseas'));
+    return badge;
+}
+
+function uncappedBadge() {
+    const badge = make('p', 'overseas-badge uncapped-badge');
+    badge.append(capIcon(), make('span', '', 'Uncapped'));
     return badge;
 }
 
@@ -111,7 +129,12 @@ function buildScene(data) {
 
     if (player) {
         if (player.role) copy.append(make('p', 'role', player.role));
-        if (player.overseas) copy.append(overseasBadge());
+        if (player.overseas || player.uncapped) {
+            const badges = make('div', 'badges');
+            if (player.overseas) badges.append(overseasBadge());
+            if (player.uncapped) badges.append(uncappedBadge());
+            copy.append(badges);
+        }
         const price = make('p', 'price');
         price.append(make('small', '', 'Base price'),
                      player.base_price ? `₹${player.base_price} Cr` : 'Not set');
@@ -160,9 +183,9 @@ function showScene(data) {
         }, { once: true });
     }
     if (data.player) {
-        const { name, role, base_price, overseas } = data.player;
+        const { name, role, base_price, overseas, uncapped } = data.player;
         el('announce').textContent =
-            `${name}, ${role}, ${overseas ? 'overseas, ' : ''}base price ${base_price ? base_price + ' crore' : 'not set'}`;
+            `${name}, ${role}, ${overseas ? 'overseas, ' : ''}${uncapped ? 'uncapped, ' : ''}base price ${base_price ? base_price + ' crore' : 'not set'}`;
     }
 }
 
@@ -228,6 +251,10 @@ async function hostLogin(text) {
     }
 }
 el('hostLink').onclick = () => hostLogin('Enter it to call players from this screen.');
+el('playerLink').onclick = () => {
+    playerMode = true;
+    socket.emit('player_mode');
+};
 
 el('nextBtn').onclick = async () => {
     if (await ask({ title: 'Call the next player?', text: 'Everyone watching will see them right away.', ok: 'Next player' })) {

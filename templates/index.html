@@ -27,6 +27,12 @@
         <symbol id="plane" viewBox="0 0 24 24">
             <path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/>
         </symbol>
+        <!-- Cricket cap, for uncapped players -->
+        <symbol id="cap" viewBox="0 0 24 24">
+            <path d="M3.5 15.5C3.5 9.6 7.2 5 12 5s8.5 4.6 8.5 10.5z"/>
+            <path d="M2 16.5h14.5c3 0 5.5 1 5.5 2.2 0 .8-1 1.3-2.4 1.3H2.8C2.3 20 2 19.6 2 19.1z"/>
+            <circle cx="12" cy="4.3" r="1.3"/>
+        </symbol>
         <symbol id="stumps" viewBox="0 0 400 560">
             <g fill="var(--art)">
                 <path d="M60 60h52v500H60zM174 60h52v500h-52zM288 60h52v500h-52z"/>
@@ -48,6 +54,7 @@
             <button data-view="auction" aria-pressed="true">Auction</button>
             <button data-view="squads">Squads</button>
             <button data-view="unsold">Unsold</button>
+            <button data-view="unauctioned">Unauctioned</button>
         </nav>
     </header>
 
@@ -63,7 +70,11 @@
             <button class="outline" id="backBtn">Back</button>
             <button class="solid" id="nextBtn">Next player</button>
         </div>
-        <button class="quiet" id="hostLink" hidden>I'm running the auction</button>
+        <div class="who" id="who" hidden>
+            <button class="quiet" id="hostLink">I'm running the auction</button>
+            <button class="quiet" id="playerLink">I'm a Player</button>
+            <p class="viewing" id="viewing" hidden>Player view: read-only</p>
+        </div>
     </footer>
 
     <p class="sr-only" id="announce" aria-live="polite"></p>
