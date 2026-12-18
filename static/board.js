@@ -60,7 +60,9 @@ function edit(player, prev) {
     el('edit').showModal();
 }
 
+/* Only the auctioneer can change a result; everyone else gets no button */
 function changeButton(player, prev) {
+    if (!host) return null;
     const button = make('button', 'quiet', 'Change');
     button.onclick = () => edit(player, prev);
     return button;
@@ -68,7 +70,7 @@ function changeButton(player, prev) {
 
 function showSale() {
     const { player, result, round } = latest;
-    const signature = JSON.stringify([player, result, round]);
+    const signature = JSON.stringify([player, result, round, host]);
     const box = el('sale');
     if (signature !== saleShown) {
         saleShown = signature;
@@ -76,10 +78,13 @@ function showSale() {
         if (player && result) {
             const text = result.team ? `Sold to ${result.team} for ${cr(result.price)}` : 'Unsold';
             const line = make('p', 'result', text);
-            line.append(changeButton(player, result.mark));
+            const change = changeButton(player, result.mark);
+            if (change) line.append(change);
             box.append(line);
-        } else if (player) {
+        } else if (player && host) {
             box.append(saleForm(player, ''));
+        } else if (player) {
+            box.append(make('p', 'result waiting', 'Bidding in progress…'));
         }
     } else {
         for (const t of latest.teams) {
@@ -99,7 +104,7 @@ const SORTS = [
     ['role', 'Role'],
 ];
 const SOURCES = [['all', 'All'], ['retained', 'Retained'], ['bought', 'Auction buys']];
-const NATIONS = [['all', 'All'], ['overseas', 'Overseas'], ['indian', 'Indian']];
+const NATIONS = [['all', 'All'], ['overseas', 'Overseas'], ['indian', 'Indian'], ['uncapped', 'Uncapped']];
 const filters = { sort: 'default', role: 'all', source: 'all', nat: 'all' };
 let boardBody = null, filterBar = null;
 
@@ -123,6 +128,7 @@ function passesFilters(p) {
     if (filters.source === 'bought' && p.retained) return false;
     if (filters.nat === 'overseas' && !p.overseas) return false;
     if (filters.nat === 'indian' && p.overseas) return false;
+    if (filters.nat === 'uncapped' && !p.uncapped) return false;
     return true;
 }
 
@@ -142,6 +148,82 @@ function chips(label, options, name) {
     }
     group.append(list);
     return group;
+}
+
+/* ---------- Unauctioned: players not called yet, by role ---------- */
+
+const PRICE_STEPS = [0.3, 0.5, 1, 2];  // base prices in Cr, left to right on the slider
+let maxPriceStep = PRICE_STEPS.length - 1;  // start at the far right: everyone
+let unauctionedBar = null, priceOut = null, priceSlider = null;
+const openRoles = new Set();  // role boxes that are open; cleared each time the tab is opened
+
+const priceText = step => cr(PRICE_STEPS[step]);
+
+function buildUnauctionedBar() {
+    unauctionedBar = make('div', 'filters');
+    unauctionedBar.append(chips('Nationality', NATIONS, 'nat'));
+
+    const field = make('label', 'field price-field');
+    field.append(make('span', '', 'Base price up to'));
+    const slider = make('div', 'price-slider');
+    priceSlider = make('input');
+    priceSlider.type = 'range';
+    priceSlider.min = 0;
+    priceSlider.max = PRICE_STEPS.length - 1;
+    priceSlider.step = 1;
+    priceSlider.oninput = () => {
+        maxPriceStep = Number(priceSlider.value);
+        showBoard();
+    };
+    const ticks = make('div', 'price-ticks');
+    ticks.setAttribute('aria-hidden', 'true');
+    for (const p of PRICE_STEPS) ticks.append(make('span', '', p));
+    slider.append(priceSlider, ticks);
+    priceOut = make('output', 'price-out');
+    field.append(slider, priceOut);
+    unauctionedBar.append(field);
+    return unauctionedBar;
+}
+
+function roleBox(role, players) {
+    const box = make('details', 'team-card role-box');
+    box.open = openRoles.has(role);
+    box.ontoggle = () => box.open ? openRoles.add(role) : openRoles.delete(role);
+    const head = make('summary', 'role-head');
+    head.append(make('h2', '', `${role}s`), make('span', 'role-count', `${players.length}`));
+    box.append(head);
+    if (!players.length) {
+        box.append(make('p', 'empty', 'No players match these filters.'));
+        return box;
+    }
+    const list = make('ul', 'plist');
+    players.forEach((p, i) => list.append(playerItem(p, {
+        number: i + 1,
+        kind: 'waiting',
+        label: 'Not called yet',
+        amount: p.base_price ? cr(p.base_price) : 'Not set',
+        amountLabel: 'Base price',
+    })));
+    box.append(list);
+    return box;
+}
+
+function unauctionedCards() {
+    const limit = PRICE_STEPS[maxPriceStep];
+    const shown = latest.unauctioned.filter(p =>
+        (!p.base_price || Number(p.base_price) <= limit) && passesFilters({ ...p, retained: false }));
+    const boxes = ROLES.map(role => [role, []]);  // Batter, Wicket Keeper, All Rounder, Bowler
+    for (const p of shown) {
+        // Same grouping as the quota: anything with "bat" counts as a Batter, and so on
+        const r = (p.role || '').toLowerCase();
+        const i = /keeper|^wk$/.test(r) ? 1 : /all.?round|^ar$/.test(r) ? 2 : /bowl/.test(r) ? 3 : 0;
+        boxes[i][1].push(p);
+    }
+    const total = make('p', 'counts unauctioned-total',
+        latest.unauctioned.length
+            ? `${shown.length} of ${latest.unauctioned.length} players not called yet match these filters.`
+            : latest.total ? 'Every player in this round has been called.' : 'No players loaded.');
+    return [total, ...boxes.map(([role, list]) => roleBox(role, list))];
 }
 
 function buildBoard() {
@@ -165,7 +247,7 @@ function buildBoard() {
     download.setAttribute('download', '');
 
     const bar = make('div', 'board-bar');
-    bar.append(filterBar, download);
+    bar.append(filterBar, buildUnauctionedBar(), download);
     boardBody = make('div', 'board-body');
     board.replaceChildren(bar, boardBody);
 }
@@ -186,6 +268,11 @@ function playerItem(p, { kind, label, amount, amountLabel, change, pick, number 
     if (p.overseas) {
         const flag = tag('', 'overseas-tag');
         flag.append(planeIcon(), 'Overseas');
+        meta.append(flag);
+    }
+    if (p.uncapped) {
+        const flag = tag('', 'uncapped-tag');
+        flag.append(capIcon(), 'Uncapped');
         meta.append(flag);
     }
     if (change) meta.append(change);
@@ -213,6 +300,7 @@ function quotaChecks(squad, q) {
         { label: 'All Rounders', rule: `min ${q.all_rounder}`, have: inGroup('all_rounder'), need: q.all_rounder, type: 'min' },
         { label: 'Bowlers', rule: `min ${q.bowler}`, have: inGroup('bowler'), need: q.bowler, type: 'min' },
         { label: 'Overseas', rule: `max ${q.max_overseas}`, have: squad.filter(p => p.overseas).length, need: q.max_overseas, type: 'max' },
+        { label: 'Uncapped', rule: `min ${q.min_uncapped}`, have: squad.filter(p => p.uncapped).length, need: q.min_uncapped, type: 'min' },
         { label: 'Squad size', rule: `exactly ${q.squad}`, have: squad.length, need: q.squad, type: 'exact' },
     ].map(c => ({
         ...c,
@@ -221,10 +309,16 @@ function quotaChecks(squad, q) {
     }));
 }
 
-function quotaPanel(squad, q) {
+/* Teams whose quota panel is open. Cleared each time the Squads tab is opened,
+   kept while the cards are redrawn after a sale. */
+const openQuotas = new Set();
+
+function quotaPanel(team, squad, q) {
     const checks = quotaChecks(squad, q);
-    const panel = make('div', 'quota');
-    const title = make('p', 'quota-title');
+    const panel = make('details', 'quota');
+    panel.open = openQuotas.has(team);
+    panel.ontoggle = () => panel.open ? openQuotas.add(team) : openQuotas.delete(team);
+    const title = make('summary', 'quota-title');
     title.append(make('span', '', 'Quota'),
                  make('span', '', `${checks.filter(c => c.met).length} of ${checks.length} met`));
     panel.append(title);
@@ -256,7 +350,7 @@ function squadCard(t) {
     head.append(make('h2', '', t.name), stats);
     card.append(head, make('p', 'counts',
         `${t.squad.length} players: ${retained} retained, ${t.squad.length - retained} bought`),
-        quotaPanel(t.squad, latest.quota));
+        quotaPanel(t.name, t.squad, latest.quota));
 
     const shown = sortPlayers(t.squad.filter(passesFilters));
     if (!shown.length) {
@@ -333,11 +427,18 @@ function showBoard() {
 
     board.style.setProperty('--board-top', `${document.querySelector('.top').offsetHeight}px`);
     filterBar.hidden = view !== 'squads';
+    unauctionedBar.hidden = view !== 'unauctioned';
     filterBar.querySelector('select').value = filters.sort;
-    for (const chip of filterBar.querySelectorAll('[data-filter]')) {
+    for (const chip of board.querySelectorAll('[data-filter]')) {
         chip.setAttribute('aria-pressed', filters[chip.dataset.filter] === chip.dataset.value);
     }
-    boardBody.replaceChildren(...(view === 'squads' ? latest.teams.map(squadCard) : [unsoldCard()]));
+    priceSlider.value = maxPriceStep;
+    priceSlider.setAttribute('aria-valuetext', priceText(maxPriceStep));
+    priceOut.textContent = priceText(maxPriceStep);
+    boardBody.classList.toggle('roles', view === 'unauctioned');
+    boardBody.replaceChildren(...(view === 'squads' ? latest.teams.map(squadCard)
+        : view === 'unauctioned' ? unauctionedCards()
+        : [unsoldCard()]));
 }
 addEventListener('resize', () => { if (!el('board').hidden) showBoard(); });
 document.fonts.ready.then(() => { if (!el('board').hidden) showBoard(); });
@@ -350,7 +451,18 @@ socket.on('auction_state', data => {
     showBoard();
     layout();
 });
-socket.on('host_status', data => { host = data.is_host; showBoard(); });
+socket.on('host_status', data => {
+    host = data.is_host;
+    if (!host && el('edit').open) el('edit').close();
+    if (latest) showSale();
+    showBoard();
+    layout();
+});
 for (const tab of el('tabs').children) {
-    tab.onclick = () => { view = tab.dataset.view; showBoard(); };
+    tab.onclick = () => {
+        if (tab.dataset.view === 'squads' && view !== 'squads') openQuotas.clear();
+        if (tab.dataset.view === 'unauctioned' && view !== 'unauctioned') openRoles.clear();
+        view = tab.dataset.view;
+        showBoard();
+    };
 }

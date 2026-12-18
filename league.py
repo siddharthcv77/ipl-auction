@@ -14,11 +14,48 @@ RETAINED = {
 
 
 # Squad rules. Retained players count too.
-QUOTA = {"squad": 16, "keeper_batter": 5, "all_rounder": 2, "bowler": 4, "max_overseas": 4}
+QUOTA = {"squad": 16, "keeper_batter": 5, "all_rounder": 2, "bowler": 4, "max_overseas": 4,
+         "min_uncapped": 1}
 
 
 def key(name):
     return re.sub(r"[^a-z]", "", name.lower())
+
+
+# Uncapped players, as of 19 December 2026. Spelt as in the Google Sheet.
+# Indian players: no Test, ODI or T20I for India's senior team in the last 5 years
+#   (none since 19 December 2021). Players who last played for India before then count
+#   as uncapped again. India A and other teams don't count.
+# Overseas players: never played a Test, ODI or T20I for their country.
+# Add or remove names here when someone plays for their country.
+UNCAPPED = {key(n) for n in (
+    # Retained
+    "Priyansh Arya", "Prabhsimran Singh",
+    "Krunal Pandya",  # last played for India in 2021
+    # Indian: never played for India
+    "Abdul Samad", "Abishek Porel", "Akash Singh", "Angkrish Raghuvanshi", "Aniket Varma",
+    "Anuj Rawat", "Anukul Roy", "Arjun Tendulkar", "Arshad Khan", "Arshin Kulkarni",
+    "Ashutosh Sharma", "Ashwani Kumar", "Auqib Nabi", "Ayush Badoni", "Ayush Mhatre",
+    "Bailapudi Yeswanth", "Brijesh Sharma", "Digvesh Rathi", "Gurjapneet Singh",
+    "Harpreet Brar", "Kartik Sharma", "Kartik Tyagi", "Kodimela Himateja",
+    "Kumar Kushagra", "Manimaran Siddharth", "Mohsin Khan", "Mukesh Choudhary",
+    "Mukul Choudary", "Musheer Khan", "Naman Dhir", "Nehal Wadhera", "Nishant Sindhu",
+    "Praful Hinge", "Prashant Veer", "Raj Angad Bawa", "Ramakrishna Ghosh",
+    "Rahul Tewatia", "Rasikh Salam", "Sakib Hussain", "Salil Arora", "Sameer Rizvi",
+    "Shahrukh Khan", "Shashank Singh", "Shreyas Gopal", "Shubham Dubey", "Siddharth Joon",
+    "Smaran Ravichandran", "Suyash Sharma", "Tejaswi Dahiya", "Uday Saharan",
+    "Urvil Patel", "Vaibhav Arora", "Vijaykumar Vyshak", "Vikalp Tiwari", "Vipraj Nigam",
+    "Vishnu Vinod", "Yash Dayal", "Yashraj Punja", "Zeeshan Ansari",
+    # Indian: last played for India before 19 December 2021
+    "Manish Pandey",   # 2021
+    "Natarajan",       # 2021
+    "Nitish Rana",     # 2021
+    "Prithvi Shaw",    # 2021
+    "Rahul Chahar",    # 2021
+    "Sandeep Sharma",  # 2015
+    # Overseas: never played for their country
+    "JJ Basson", "Paul Walter",
+)}
 
 
 RETAINED_KEYS = {key(p[0]) for squad in RETAINED.values() for p in squad}
@@ -88,26 +125,42 @@ def summary(state):
     teams = []
     for team, kept in RETAINED.items():
         squad = [{"name": n, "role": r, "price": v / 10, "retained": True,
-                  "overseas": state["nat"].get(key(n), key(n) in RETAINED_OVERSEAS)}
+                  "overseas": state["nat"].get(key(n), key(n) in RETAINED_OVERSEAS),
+                  "uncapped": key(n) in UNCAPPED}
                  for n, r, v in kept]
         squad += [{"name": s["name"], "role": s["role"], "price": s["price"] / 10,
-                   "overseas": s.get("overseas", False), "key": k, "mark": mark(state, k)}
+                   "overseas": s.get("overseas", False), "uncapped": k in UNCAPPED,
+                   "key": k, "mark": mark(state, k)}
                   for k, s in state["sold"].items() if s["team"] == team]
         teams.append({"name": team, "left": left(state, team) / 10, "squad": squad})
-    unsold = [{**u, "key": k, "mark": mark(state, k)} for k, u in state["unsold"].items()]
+    unsold = [{**u, "key": k, "mark": mark(state, k), "uncapped": k in UNCAPPED}
+              for k, u in state["unsold"].items()]
     return {"teams": teams, "unsold": unsold, "quota": QUOTA}
+
+
+def unauctioned(state):
+    """Players this round who haven't been called yet: highest base price first, then by name.
+    Sorted so the list doesn't give away the (random) calling order."""
+    rest = [p for p in state["queue"][state["index"] + 1:] if not mark(state, key(p["name"]))]
+    base = lambda p: float(p["base_price"]) if p.get("base_price") else 0
+    rest.sort(key=lambda p: (-base(p), p["name"].lower()))
+    return [{f: p.get(f) for f in ("name", "role", "base_price", "overseas")}
+            | {"uncapped": key(p["name"]) in UNCAPPED} for p in rest]
 
 
 def result_rows(state):
     """Rows for the downloadable results file."""
-    rows = [["Team", "Player", "Role", "Type", "Nationality", "Price (Cr)", "Purse left (Cr)"]]
+    rows = [["Team", "Player", "Role", "Type", "Nationality", "Capped", "Price (Cr)",
+             "Purse left (Cr)"]]
     snapshot = summary(state)
+    capped = lambda p: "Uncapped" if p.get("uncapped") else "Capped"
     for t in snapshot["teams"]:
         for p in t["squad"]:
             rows.append([t["name"], p["name"], p["role"],
                          "Retained" if p.get("retained") else "Auction",
-                         "Overseas" if p.get("overseas") else "Indian", p["price"], t["left"]])
+                         "Overseas" if p.get("overseas") else "Indian", capped(p),
+                         p["price"], t["left"]])
     for u in snapshot["unsold"]:
         rows.append(["Unsold", u["name"], u["role"], "Unsold",
-                     "Overseas" if u.get("overseas") else "Indian", "", ""])
+                     "Overseas" if u.get("overseas") else "Indian", capped(u), "", ""])
     return rows

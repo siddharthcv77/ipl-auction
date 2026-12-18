@@ -16,9 +16,9 @@ app.config["SECRET_KEY"] = os.getenv("SECRET_KEY") or os.urandom(32)
 socketio = SocketIO(app, async_mode="threading")
 
 SHEET_URL = os.getenv("SHEET_URL", "")
-# When set, only people who enter this PIN can call players or reset.
-# Anyone can record who bought a player.
-HOST_PIN = os.getenv("HOST_PIN", "")
+# Only people who enter this PIN can change anything: call players,
+# record results, re-auction or reset. Everyone else only watches.
+HOST_PIN = "0710"
 
 # The auction lives in memory, so the app must run as a single process.
 lock = threading.Lock()
@@ -26,6 +26,7 @@ state = league.new_state()
 loaded = False  # the player list is read from the sheet on first use
 load_error = None
 hosts = set()
+players = set()  # screens that chose "I'm a Player": always read-only
 
 
 def shuffled(players):
@@ -68,7 +69,7 @@ def auction_state():
         if mark:
             result = {"mark": mark, "team": sale and sale["team"],
                       "price": sale and sale["price"] / 10}
-        player = {**player, "key": k}
+        player = {**player, "key": k, "uncapped": k in league.UNCAPPED}
     return {
         "player": player,
         "result": result,
@@ -79,11 +80,14 @@ def auction_state():
         "complete": total > 0 and index >= total,
         "can_go_back": index > 0,
         "error": load_error,
+        "unauctioned": league.unauctioned(state),
         **league.summary(state),
     }
 
 
 def is_host():
+    if request.sid in players:
+        return False
     return not HOST_PIN or request.sid in hosts
 
 
@@ -124,11 +128,21 @@ def handle_connect():
 @socketio.on("disconnect")
 def handle_disconnect(*_):
     hosts.discard(request.sid)
+    players.discard(request.sid)
+
+
+@socketio.on("player_mode")
+def handle_player_mode():
+    """This screen only watches: no changes allowed from it."""
+    hosts.discard(request.sid)
+    players.add(request.sid)
+    emit("host_status", {"is_host": False})
 
 
 @socketio.on("host_login")
 def handle_host_login(pin):
     if HOST_PIN and hmac.compare_digest(str(pin).encode(), HOST_PIN.encode()):
+        players.discard(request.sid)
         hosts.add(request.sid)
         emit("host_status", {"is_host": True})
     else:
@@ -139,8 +153,11 @@ def handle_host_login(pin):
 @socketio.on("record")
 def handle_record(data):
     """Returns an error message to the sender, or None"""
+    if not is_host():
+        return "Only the auctioneer can record results."
     with lock:
         ensure_loaded()
+        data = data if isinstance(data, dict) else {}
         error = league.record(state, str(data.get("key")), data.get("team"),
                               data.get("price"), data.get("prev"))
         if not error:

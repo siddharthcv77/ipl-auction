@@ -12,6 +12,14 @@
 .plane-wrap { display: inline-flex; }
 .plane { width: 1.3em; height: 1.3em; fill: currentColor; transform: rotate(45deg); }
 
+/* Uncapped: cricket cap icon, same badge shape as Overseas */
+.badges { display: flex; flex-wrap: wrap; gap: 0 0.6em; }
+.uncapped-badge { background: #5fd38d; color: #0b2b18; }
+.cap-wrap { display: inline-flex; }
+.cap { width: 1.3em; height: 1.3em; fill: currentColor; }
+.tag.uncapped-tag { display: inline-flex; align-items: center; gap: 4px; color: #5fd38d; border-color: #5fd38d; }
+.tag.uncapped-tag .cap { width: 1.1em; height: 1.1em; }
+
 /* Squads / Unsold: serial number, overseas tag */
 .p-no { flex: none; min-width: 2.2ch; text-align: right; font-size: 1.3rem; font-weight: 900; opacity: 0.65; }
 .tag.overseas-tag { display: inline-flex; align-items: center; gap: 4px; color: #7fd6ff; border-color: #7fd6ff; }
@@ -22,12 +30,58 @@
 .purse.slots { color: var(--ink); }
 .purse.slots.over { color: var(--unsold); }
 
+/* Footer for non-hosts: "I'm running the auction" / "I'm a Player" */
+.who { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; }
+.who .quiet { margin-left: 0; padding-inline: 0; }
+.viewing {
+    padding: 2px 12px; border: 2px solid currentColor;
+    font-size: 1rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
+}
+.result.waiting { font-size: 1.5rem; font-weight: 700; opacity: 0.8; }
+
+/* Unauctioned tab: base price slider */
+.price-field { gap: 12px; }
+.price-slider { display: grid; width: 220px; }
+.price-slider input[type="range"] { width: 100%; margin: 0; accent-color: var(--bought); cursor: pointer; }
+.price-ticks { display: flex; justify-content: space-between; padding: 0 2px; font-size: 0.9rem; opacity: 0.75; }
+.price-out { min-width: 5.5ch; font-size: 1.2rem; font-weight: 900; color: var(--bought); white-space: nowrap; }
+
+/* Unauctioned tab: one collapsible box per role */
+.board-body.roles { grid-template-columns: 1fr; max-width: 900px; }
+.unauctioned-total { margin: 0; }
+.role-head {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    cursor: pointer; list-style: none; user-select: none;
+}
+.role-head::-webkit-details-marker { display: none; }
+.role-head:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.role-head h2::before {
+    content: ""; display: inline-block; width: 0.35em; height: 0.35em; margin: 0 0.45em 0.12em 0;
+    border: solid currentColor; border-width: 0 0.12em 0.12em 0;
+    transform: rotate(-45deg); transition: transform 0.2s;
+}
+.role-box[open] .role-head h2::before { transform: rotate(45deg); }
+.role-count { font-size: 1.7rem; font-weight: 900; color: var(--bought); }
+.p.waiting { border-left-color: var(--art-line); background: rgb(255 244 220 / 0.06); }
+.tag.waiting { border-color: rgb(255 244 220 / 0.55); }
+
 /* Quota panel */
 .quota { margin: 0 0 14px; padding: 10px 12px 12px; border: 2px solid rgb(255 244 220 / 0.25); }
 .quota-title {
-    display: flex; justify-content: space-between; margin: 0 0 4px;
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    margin: 0; cursor: pointer; list-style: none; user-select: none;
     font-size: 1.05rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
 }
+.quota-title::-webkit-details-marker { display: none; }
+.quota-title:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+/* Arrow before "Quota": points right when collapsed, down when open */
+.quota-title span:first-child::before {
+    content: ""; display: inline-block; width: 0.45em; height: 0.45em; margin: 0 0.6em 0.12em 0.1em;
+    border: solid currentColor; border-width: 0 0.16em 0.16em 0;
+    transform: rotate(-45deg); transition: transform 0.2s;
+}
+.quota[open] .quota-title span:first-child::before { transform: rotate(45deg); }
+.quota[open] .quota-title { margin-bottom: 4px; }
 .q-row { display: grid; grid-template-columns: 11em 1fr 5.5em; align-items: center; gap: 12px; margin-top: 8px; font-size: 1.1rem; }
 .q-label { font-weight: 700; }
 .q-label small { margin-left: 6px; font-size: 0.8em; font-weight: 600; opacity: 0.7; }
@@ -40,6 +94,11 @@
 .q-row.over .q-val { color: var(--unsold); }
 
 @media (max-width: 600px) {
+    /* Four tabs: let them share the full width instead of running off the screen */
+    #tabs { margin-left: 0; width: 100%; }
+    #tabs button { flex: 1; padding-inline: 4px; font-size: 1rem; }
+    .price-field { flex-direction: row; flex-wrap: wrap; align-items: center; }
+    .price-slider { flex: 1; min-width: 160px; }
     .q-row { grid-template-columns: 8.5em 1fr 4.5em; gap: 8px; font-size: 1rem; }
     .q-label small { display: block; margin-left: 0; }
     .head-stats { gap: 14px; }

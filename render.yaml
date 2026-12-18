@@ -7,8 +7,6 @@ services:
     buildCommand: pip install -r requirements.txt
     startCommand: gunicorn --worker-class gthread -w 1 --threads 100 app:app
     envVars:
-      # Render asks for these when the app is first created
+      # Render asks for this when the app is first created
       - key: SHEET_URL
-        sync: false
-      - key: HOST_PIN
         sync: false
