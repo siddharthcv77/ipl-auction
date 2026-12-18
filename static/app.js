@@ -63,6 +63,19 @@ function auctioneer(file) {
     return img;
 }
 
+function planeIcon() {
+    const icon = make('span', 'plane-wrap');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.innerHTML = '<svg class="plane" viewBox="0 0 24 24"><use href="#plane"/></svg>';
+    return icon;
+}
+
+function overseasBadge() {
+    const badge = make('p', 'overseas-badge');
+    badge.append(planeIcon(), make('span', '', 'Overseas'));
+    return badge;
+}
+
 function roleKey(role) {
     const key = (role || '').trim().toLowerCase().replace(/[\s-]+/g, '-');
     return key in ART ? key : 'none';
@@ -98,6 +111,7 @@ function buildScene(data) {
 
     if (player) {
         if (player.role) copy.append(make('p', 'role', player.role));
+        if (player.overseas) copy.append(overseasBadge());
         const price = make('p', 'price');
         price.append(make('small', '', 'Base price'),
                      player.base_price ? `₹${player.base_price} Cr` : 'Not set');
@@ -146,9 +160,9 @@ function showScene(data) {
         }, { once: true });
     }
     if (data.player) {
-        const { name, role, base_price } = data.player;
+        const { name, role, base_price, overseas } = data.player;
         el('announce').textContent =
-            `${name}, ${role}, base price ${base_price ? base_price + ' crore' : 'not set'}`;
+            `${name}, ${role}, ${overseas ? 'overseas, ' : ''}base price ${base_price ? base_price + ' crore' : 'not set'}`;
     }
 }
 

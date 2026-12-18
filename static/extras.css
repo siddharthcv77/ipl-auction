@@ -1,0 +1,47 @@
+/* Overseas badge, serial numbers, quota panel, slots left. Loaded after style.css */
+
+/* Auction screen: overseas badge */
+.overseas-badge {
+    display: inline-flex; align-items: center; gap: 0.45em;
+    margin: 0.5em 0 0; padding: 0.15em 0.8em 0.15em 0.5em;
+    background: var(--ink, #fff4dc); color: var(--ground, #17233f);
+    border-radius: 999px;
+    font-size: clamp(1.1rem, 2.4vmin + 0.4rem, 2rem);
+    font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase; line-height: 1.2;
+}
+.plane-wrap { display: inline-flex; }
+.plane { width: 1.3em; height: 1.3em; fill: currentColor; transform: rotate(45deg); }
+
+/* Squads / Unsold: serial number, overseas tag */
+.p-no { flex: none; min-width: 2.2ch; text-align: right; font-size: 1.3rem; font-weight: 900; opacity: 0.65; }
+.tag.overseas-tag { display: inline-flex; align-items: center; gap: 4px; color: #7fd6ff; border-color: #7fd6ff; }
+.tag.overseas-tag .plane { width: 1.1em; height: 1.1em; }
+
+/* Squad header: slots left next to purse left */
+.head-stats { display: flex; align-items: flex-end; gap: 22px; }
+.purse.slots { color: var(--ink); }
+.purse.slots.over { color: var(--unsold); }
+
+/* Quota panel */
+.quota { margin: 0 0 14px; padding: 10px 12px 12px; border: 2px solid rgb(255 244 220 / 0.25); }
+.quota-title {
+    display: flex; justify-content: space-between; margin: 0 0 4px;
+    font-size: 1.05rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
+}
+.q-row { display: grid; grid-template-columns: 11em 1fr 5.5em; align-items: center; gap: 12px; margin-top: 8px; font-size: 1.1rem; }
+.q-label { font-weight: 700; }
+.q-label small { margin-left: 6px; font-size: 0.8em; font-weight: 600; opacity: 0.7; }
+.q-bar { height: 12px; background: rgb(255 244 220 / 0.15); overflow: hidden; }
+.q-bar i { display: block; height: 100%; width: var(--pct); background: var(--bought); transition: width 0.25s; }
+.q-val { text-align: right; font-weight: 900; white-space: nowrap; }
+.q-row.met .q-bar i { background: #5fd38d; }
+.q-row.met .q-val { color: #5fd38d; }
+.q-row.over .q-bar i { background: var(--unsold); }
+.q-row.over .q-val { color: var(--unsold); }
+
+@media (max-width: 600px) {
+    .q-row { grid-template-columns: 8.5em 1fr 4.5em; gap: 8px; font-size: 1rem; }
+    .q-label small { display: block; margin-left: 0; }
+    .head-stats { gap: 14px; }
+    .p-no { min-width: 1.8ch; font-size: 1.15rem; }
+}

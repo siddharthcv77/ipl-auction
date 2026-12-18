@@ -35,24 +35,24 @@ def shuffled(players):
 
 
 def read_sheet():
-    """Players up for auction, without the retained ones. None if unreadable."""
+    """(players up for auction without the retained ones, nationalities). None if unreadable."""
     global load_error
     try:
-        players = [p for p in fetch_players(SHEET_URL)
-                   if league.key(p["name"]) not in league.RETAINED_KEYS]
+        found, nationality = fetch_players(SHEET_URL)
+        players = [p for p in found if league.key(p["name"]) not in league.RETAINED_KEYS]
     except Exception as e:
         load_error = "Could not read the Google Sheet. Press Reset to try again."
         print(f"Error loading players: {e}", flush=True)
         return None
     load_error = None if players else "No players with Status 'Auction' found in the sheet."
-    return shuffled(players)
+    return shuffled(players), nationality
 
 
 def ensure_loaded():
     global state, loaded
     if not loaded:
         loaded = True
-        state = league.new_state(read_sheet() or [])
+        state = league.new_state(*(read_sheet() or ([], {})))
 
 
 def auction_state():
@@ -160,7 +160,7 @@ def handle_next_player():
             # Pick up any sheet edits made since the app started
             fresh = read_sheet()
             if fresh is not None:
-                state = league.new_state(fresh)
+                state = league.new_state(*fresh)
             queue = state["queue"]
         if 0 <= i < len(queue) and not league.mark(state, league.key(queue[i]["name"])):
             return  # the current player still needs a result
@@ -189,7 +189,7 @@ def handle_reauction(keys):
         ensure_loaded()
         if state["index"] < len(state["queue"]):
             return
-        chosen = [{f: u[f] for f in ("name", "role", "base_price")}
+        chosen = [{f: u[f] for f in ("name", "role", "base_price", "overseas")}
                   for k, u in state["unsold"].items() if k in keys]
         if chosen:
             state.update(queue=shuffled(chosen), index=-1, round=state["round"] + 1)
@@ -206,7 +206,7 @@ def handle_reset():
         ensure_loaded()
         fresh = read_sheet()
         if fresh is not None:
-            state = league.new_state(fresh)
+            state = league.new_state(*fresh)
         publish()
 
 
