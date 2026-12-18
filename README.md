@@ -22,15 +22,7 @@ Then open http://localhost:5000.
 
 - The sheet is read on the first "Next Player" and on every "Reset Auction".
   Edits made in between don't change a running auction.
-- Progress and results are saved to the sheet, so a restart resumes where it was.
+- Results live in the running app only. A restart or redeploy starts the auction over, so use
+  **Download CSV** (Squads or Unsold tab, or `/results.csv`) to keep a copy.
 - Teams and retentions are set in `league.py`.
 - Run only one worker process; two would each run their own auction.
-
-## Saving results (one-time setup)
-
-1. In the Google Sheet, open Extensions > Apps Script and paste in `apps_script.gs`.
-2. Change `KEY` to a long random password and save.
-3. Deploy > New deployment > Web app. Execute as: Me. Who has access: Anyone. Authorise it.
-4. Set `SCRIPT_URL` to the web app link (ends in `/exec`) and `SCRIPT_KEY` to the password.
-
-Results appear in the "Auction Results" tab. Don't edit the "_state" tab.

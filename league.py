@@ -1,6 +1,5 @@
-"""Teams, auction results, and saving them to the Google Sheet."""
-import copy, os, re, threading, time
-import requests
+"""Teams and auction results."""
+import re
 
 PURSE = 800  # all money is in tenths of a crore, so there are no float errors
 B, W, BT, AR = "Bowler", "Wicket Keeper", "Batter", "All Rounder"
@@ -88,53 +87,14 @@ def summary(state):
     return {"teams": teams, "unsold": unsold}
 
 
-class Store:
-    """Saves through the Apps Script in apps_script.gs, in the background."""
-
-    def __init__(self, on_status):
-        self.url = os.getenv("SCRIPT_URL", "")
-        self.secret = os.getenv("SCRIPT_KEY", "")
-        self.warning = None if self.url else "Results are not being saved: SCRIPT_URL is not set."
-        self.on_status = on_status
-        self.latest = None
-        self.dirty = threading.Event()
-        if self.url:
-            threading.Thread(target=self._run, daemon=True).start()
-
-    def load(self):
-        if not self.url:
-            return {}
-        response = requests.get(self.url, params={"key": self.secret}, timeout=30)
-        response.raise_for_status()
-        return response.json()["state"]
-
-    def save(self, state):
-        if self.url:
-            self.latest = copy.deepcopy(state)
-            self.dirty.set()
-
-    def _run(self):
-        while True:
-            self.dirty.wait()
-            self.dirty.clear()
-            state = self.latest
-            rows = [["Team", "Player", "Role", "Price (Cr)", "Purse left (Cr)"]]
-            for t in summary(state)["teams"]:
-                rows += [[t["name"], p["name"], p["role"], p["price"], t["left"]] for p in t["squad"]]
-            rows += [["Unsold", u["name"], u["role"], "", ""] for u in state["unsold"].values()]
-            try:
-                response = requests.post(self.url, timeout=30,
-                                         json={"key": self.secret, "state": state, "rows": rows})
-                response.raise_for_status()
-                if not response.json().get("ok"):
-                    raise ValueError("Script refused the save")
-                warning = None
-            except Exception as e:
-                print(f"Save failed: {e}", flush=True)
-                warning = "Not saved to the Google Sheet yet. Retrying…"
-                self.dirty.set()
-            if warning != self.warning:
-                self.warning = warning
-                self.on_status(warning)
-            if warning:
-                time.sleep(5)
+def result_rows(state):
+    """Rows for the downloadable results file."""
+    rows = [["Team", "Player", "Role", "Type", "Price (Cr)", "Purse left (Cr)"]]
+    snapshot = summary(state)
+    for t in snapshot["teams"]:
+        for p in t["squad"]:
+            rows.append([t["name"], p["name"], p["role"],
+                         "Retained" if p.get("retained") else "Auction", p["price"], t["left"]])
+    for u in snapshot["unsold"]:
+        rows.append(["Unsold", u["name"], u["role"], "Unsold", "", ""])
+    return rows
