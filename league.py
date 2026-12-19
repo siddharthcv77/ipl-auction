@@ -14,7 +14,7 @@ RETAINED = {
 
 
 # Squad rules. Retained players count too.
-QUOTA = {"squad": 16, "keeper_batter": 5, "all_rounder": 2, "bowler": 4, "max_overseas": 4,
+QUOTA = {"squad": 16, "keeper_batter": 5, "all_rounder": 2, "bowler": 4, "max_overseas": 5,
          "min_uncapped": 1}
 
 
