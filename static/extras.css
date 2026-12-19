@@ -12,6 +12,10 @@
 .plane-wrap { display: inline-flex; }
 .plane { width: 1.3em; height: 1.3em; fill: currentColor; transform: rotate(45deg); }
 
+/* Player photos beside the base price (in place of the auctioneer), side by side */
+.faces { display: flex; gap: clamp(6px, 1vmin, 12px); flex: none; }
+.offer .faces .auctioneer { flex: none; }
+
 /* Uncapped: cricket cap icon, same badge shape as Overseas */
 .badges { display: flex; flex-wrap: wrap; gap: 0 0.6em; }
 .uncapped-badge { background: #5fd38d; color: #0b2b18; }

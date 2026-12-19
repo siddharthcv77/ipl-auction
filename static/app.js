@@ -68,6 +68,23 @@ function auctioneer(file) {
     return img;
 }
 
+/* Photos shown beside the base price for some players, instead of the auctioneer.
+   Keyed like the server's player keys: lowercase letters only. Files are in static/faces. */
+const FACES = {
+    ruturajgaikwad: ['stee.jpg'],
+    marcusstoinis: ['aaku.jpg'],
+    prithvishaw: ['sidd.jpg'],
+    klrahul: ['stee.jpg', 'sidd.jpg'],
+};
+
+function offerPhotos(player) {
+    const faces = FACES[player.name.toLowerCase().replace(/[^a-z]/g, '')];
+    if (!faces) return [auctioneer('auctioneer-small.jpg')];
+    const group = make('div', 'faces');
+    group.append(...faces.map(file => auctioneer(`faces/${file}`)));
+    return [group];
+}
+
 function planeIcon() {
     const icon = make('span', 'plane-wrap');
     icon.setAttribute('aria-hidden', 'true');
@@ -139,7 +156,7 @@ function buildScene(data) {
         price.append(make('small', '', 'Base price'),
                      player.base_price ? `₹${player.base_price} Cr` : 'Not set');
         const offer = make('div', 'offer');
-        offer.append(auctioneer('auctioneer-small.jpg'), price);
+        offer.append(...offerPhotos(player), price);
         copy.append(name, offer);
     } else {
         copy.append(name, make('p', 'note', data.complete

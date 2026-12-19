@@ -46,6 +46,7 @@ UNCAPPED = {key(n) for n in (
     "Smaran Ravichandran", "Suyash Sharma", "Tejaswi Dahiya", "Uday Saharan",
     "Urvil Patel", "Vaibhav Arora", "Vijaykumar Vyshak", "Vikalp Tiwari", "Vipraj Nigam",
     "Vishnu Vinod", "Yash Dayal", "Yashraj Punja", "Zeeshan Ansari",
+    "Jhathavedh Subramanyan", "Madhav Tiwari", "SDNV Prasad",
     # Indian: last played for India before 19 December 2021
     "Manish Pandey",   # 2021
     "Natarajan",       # 2021
